@@ -64,7 +64,7 @@ Administrators can also sign in from a **private chat** with `/qoder_login`; see
 ## Adding a model
 
 1. Add a model in AstrBot's **model** settings and choose **Qoder Subscribe** as its provider source.
-2. Name the model `qoder/<catalog key>`, for example `qoder/qfmodel`. The plugin reads the models the account can use from Qoder and lists those IDs in the model selector.
+2. Name the model `qoder/<catalogue key>`, for example `qoder/qfmodel`. The plugin reads the models the account can use from Qoder and lists those IDs in the model selector.
 3. To pin a model to one account, choose it in the model's **bound account** field; leave it empty to follow the default account.
 
 The plugin owns the `qoder/` prefix, which keeps the source recognisable. When the catalogue cannot be read, the plugin falls back to `qoder/qfmodel`.
