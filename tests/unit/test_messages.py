@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 from src import messages
 
-CATALOG_KEYS = (
+CATALOGUE_KEYS = (
     "error.reauth_required",
     "error.plan_unsupported",
     "error.quota_exhausted",
@@ -65,9 +65,9 @@ CATALOG_KEYS = (
 )
 
 
-class CatalogTest(unittest.TestCase):
+class CatalogueTest(unittest.TestCase):
     def test_every_language_has_every_key(self) -> None:
-        for key in CATALOG_KEYS:
+        for key in CATALOGUE_KEYS:
             for language in messages.LANGUAGES:
                 with self.subTest(key=key, language=language):
                     self.assertTrue(messages.has(key))
@@ -82,13 +82,13 @@ class CatalogTest(unittest.TestCase):
                 if name is not None
             }
 
-        for key in CATALOG_KEYS:
+        for key in CATALOGUE_KEYS:
             expected = placeholders(key, messages.DEFAULT_LANGUAGE)
             for language in messages.LANGUAGES:
                 with self.subTest(key=key, language=language):
                     self.assertEqual(placeholders(key, language), expected)
 
-    def test_protocol_errors_name_a_catalog_key(self) -> None:
+    def test_protocol_errors_name_a_catalogue_key(self) -> None:
         from src.qoder.errors import QoderError
 
         keys: set[str] = set()

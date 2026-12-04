@@ -30,7 +30,7 @@ _session_language: ContextVar[str | None] = ContextVar(
     "qoder_oauth_chat_language", default=None
 )
 
-_CATALOG: dict[str, dict[str, str]] = {
+_CATALOGUE: dict[str, dict[str, str]] = {
     "zh-CN": {
         "error.empty_reply": "Qoder 返回了空回复，请重试。",
         "error.media_unsupported": "Qoder 插件暂不支持图片或语音输入，请发送纯文本。",
@@ -316,11 +316,11 @@ _MONTHS_RU = (
 
 
 def normalize_language(value: Any) -> str:
-    """Normalize a locale string to a supported catalog key."""
+    """Normalize a locale string to a supported catalogue key."""
     if not isinstance(value, str):
         return DEFAULT_LANGUAGE
     cleaned = value.strip()
-    if cleaned in _CATALOG:
+    if cleaned in _CATALOGUE:
         return cleaned
     primary = cleaned.replace("_", "-").split("-", 1)[0].lower()
     return _PRIMARY_LANGUAGE_MAP.get(primary, DEFAULT_LANGUAGE)
@@ -334,7 +334,7 @@ def set_language(language: Any) -> None:
         _language = DEFAULT_LANGUAGE
         return
     _follow_system_locale = False
-    _language = language if language in _CATALOG else DEFAULT_LANGUAGE
+    _language = language if language in _CATALOGUE else DEFAULT_LANGUAGE
 
 
 def is_auto() -> bool:
@@ -376,13 +376,13 @@ async def resolve_language(context: Any, umo: Any = None) -> str:
 
 
 def has(key: str) -> bool:
-    """Whether the catalog defines ``key`` in the default language."""
-    return key in _CATALOG[DEFAULT_LANGUAGE]
+    """Whether the catalogue defines ``key`` in the default language."""
+    return key in _CATALOGUE[DEFAULT_LANGUAGE]
 
 
 def text(key: str, *, lang: str | None = None, **values: Any) -> str:
     effective = normalize_language(lang) if lang is not None else language()
-    template = _CATALOG[effective].get(key) or _CATALOG[DEFAULT_LANGUAGE][key]
+    template = _CATALOGUE[effective].get(key) or _CATALOGUE[DEFAULT_LANGUAGE][key]
     return template.format(**values) if values else template
 
 

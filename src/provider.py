@@ -691,12 +691,12 @@ class ProviderQoder(Provider):
             models = [model.id for model in catalogue]
             if models:
                 return models
-            logger.warning("Qoder model catalog contained no model IDs.")
+            logger.warning("Qoder model catalogue contained no model IDs.")
         except (CredentialError, QoderAuthError):
             return [DEFAULT_MODEL_ID]
-        except Exception as exc:  # noqa: BLE001 - catalog failure uses offline fallback
+        except Exception as exc:  # noqa: BLE001 - catalogue failure uses offline fallback
             logger.error(
-                "Qoder model catalog failed: %s", qoder_client.safe_error_summary(exc)
+                "Qoder model catalogue failed: %s", qoder_client.safe_error_summary(exc)
             )
         return [DEFAULT_MODEL_ID]
 
