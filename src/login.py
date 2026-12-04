@@ -69,6 +69,8 @@ def login_error_code(exc: BaseException) -> str:
         return "pat_refused"
     if isinstance(exc, auth.IdentityError):
         return "identity_unavailable"
+    if isinstance(exc, CredentialSourceError) and exc.code == "account_mismatch":
+        return "account_mismatch"
     if isinstance(exc, (httpx.HTTPError, OSError)):
         return "network_error"
     return "login_failed"
@@ -217,7 +219,25 @@ async def _persist_login_credentials(
 
     Returns the account ID and name; an empty name defaults to the email.
     """
-    registry = runtime.get_coordinator().providers
+    coordinator = runtime.get_coordinator()
+    registry = coordinator.providers
+    if not creating:
+        # Re-signing in replaces an account's credentials. A login that belongs
+        # to a different Qoder account must not overwrite the stored one.
+        try:
+            current = coordinator.read_snapshot(source_id)
+        except CredentialError:
+            current = None
+        if (
+            current is not None
+            and current.uid
+            and creds.get("uid")
+            and current.uid != creds["uid"]
+        ):
+            raise CredentialSourceError(
+                "The sign-in belongs to a different Qoder account.",
+                code="account_mismatch",
+            )
     source_id = source_id or registry.new_id()
     name = name or _default_account_name(creds)
     await registry.save_login(source_id, name, creds, creating=creating)

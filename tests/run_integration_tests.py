@@ -45,6 +45,7 @@ from astrbot_plugin_qoder_oauth.src import (
 )
 from astrbot_plugin_qoder_oauth.src.credential_store import (
     CredentialCooldownError,
+    CredentialSourceError,
     ReauthenticationRequiredError,
     is_sealed,
 )
@@ -210,18 +211,25 @@ class FakeQoder:
                 },
             )
         if path == "/api/v1/jobToken/exchange":
+            # Every distinct token belongs to its own Qoder account.
+            suffix = json.loads(request.content)["personal_token"].removeprefix("pt-")
             return httpx.Response(
                 200,
                 json={
-                    "token": "jt-pat",
-                    "refresh_token": "jrt-pat",
+                    "token": f"jt-{suffix}",
+                    "refresh_token": f"jrt-{suffix}",
                     "expires_in": 3_600_000,
                 },
             )
         if path == "/api/v1/userinfo":
+            suffix = request.headers["authorization"].removeprefix("Bearer jt-")
             return httpx.Response(
                 200,
-                json={"id": "u-pat", "email": "pat@example.com", "name": "PAT"},
+                json={
+                    "id": f"u-{suffix}",
+                    "email": f"{suffix}@example.com",
+                    "name": suffix.upper(),
+                },
             )
         if path == "/sash/api/v2/me/usage":
             return httpx.Response(200, json=self.usage_envelope)
@@ -573,19 +581,32 @@ class LoginTest(PluginTestCase):
 
     async def test_a_pat_login_adds_one_sealed_account(self) -> None:
         source_id, name = await login.sign_in_with_pat("pt-test")
-        self.assertEqual(name, "pat@example.com")
+        self.assertEqual(name, "test@example.com")
         stored = self.conf["provider_sources"][0]["oauth_accounts"]
         self.assertEqual([a["id"] for a in stored], [source_id])
         self.assertTrue(is_sealed(stored[0]["key"]))
-        self.assertNotIn("jt-pat", stored[0]["key"])
+        self.assertNotIn("jt-test", stored[0]["key"])
         snapshot = self.coordinator.read_snapshot(source_id)
-        self.assertEqual(snapshot.job_token, "jt-pat")
+        self.assertEqual(snapshot.job_token, "jt-test")
+        self.assertEqual(snapshot.uid, "u-test")
         self.assertEqual(snapshot.personal_token, "pt-test")
         self.assertEqual(snapshot.credential_mode, "pat")
 
         again, _ = await login.sign_in_with_pat("pt-test")
         self.assertEqual(again, source_id, "the same account is not added twice")
         self.assertEqual(len(self.conf["provider_sources"][0]["oauth_accounts"]), 1)
+
+    async def test_a_pat_for_another_account_never_overwrites_a_stored_one(
+        self,
+    ) -> None:
+        first, _ = await login.sign_in_with_pat("pt-first")
+        second, _ = await login.sign_in_with_pat("pt-second")
+        self.assertNotEqual(first, second)
+        with self.assertRaises(CredentialSourceError) as caught:
+            await login.sign_in_with_pat("pt-second", source_id=first)
+        self.assertEqual(caught.exception.code, "account_mismatch")
+        self.assertEqual(self.coordinator.read_snapshot(first).job_token, "jt-first")
+        self.assertEqual(len(self.conf["provider_sources"][0]["oauth_accounts"]), 2)
 
     async def test_a_device_login_completes_a_web_session(self) -> None:
         from astrbot_plugin_qoder_oauth.src.qoder import auth
@@ -615,6 +636,27 @@ class LoginTest(PluginTestCase):
             self.coordinator.read_snapshot(stored[0]["id"]).job_token, "jt-dev"
         )
         self.assertIn("/api/v1/deviceToken/poll", self.qoder.paths())
+
+    async def test_a_device_login_for_another_account_is_refused(self) -> None:
+        from astrbot_plugin_qoder_oauth.src.qoder import auth
+
+        source_id, _ = await login.sign_in_with_pat("pt-test")
+        session_id = "session-2"
+        login.reserve_session(
+            session_id,
+            login.DeviceLoginSession(
+                owner="dashboard-user", source_id=source_id, creating=False
+            ),
+        )
+        login.begin_session(
+            session_id, authorization=auth.authorization_url(), proxy=""
+        )
+        while login.sessions()[session_id].status not in login.FINISHED_STATUSES:
+            await asyncio.sleep(0.1)
+        session = login.sessions()[session_id]
+        self.assertEqual(session.status, login.LoginStatus.ERROR)
+        self.assertEqual(session.error, "account_mismatch")
+        self.assertEqual(self.coordinator.read_snapshot(source_id).job_token, "jt-test")
 
 
 if __name__ == "__main__":

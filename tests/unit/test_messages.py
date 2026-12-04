@@ -48,6 +48,7 @@ CATALOG_KEYS = (
     "login.reason.identity_unavailable",
     "login.reason.network_error",
     "login.reason.login_failed",
+    "login.reason.account_mismatch",
     "provider.routing_detail",
     "provider.routing_exhausted",
     "provider.routing_timeout",
@@ -150,6 +151,7 @@ class CatalogTest(unittest.TestCase):
                 "identity_unavailable",
                 "network_error",
                 "login_failed",
+                "account_mismatch",
             )
         ]
         dynamic += [
