@@ -1,0 +1,25 @@
+# Changelog
+
+## [v0.1.0] - 2026-12-04
+
+### 新增
+
+- 首个版本：使用 Qoder 国际站（qoder.com）订阅账号在 AstrBot 中对话，无需 API Key。
+- 两种登录方式：Personal Access Token 交换、浏览器设备授权（PKCE）。可在 Plugin Views → providers 页面登录，也可在管理员私聊中使用 `/qoder_login`。
+- 多账号存储与切换：账号凭据加密保存在 AstrBot 配置中，密钥位于插件数据目录；支持默认账号、模型绑定账号与自动回退。
+- 登录过期自动刷新：先使用刷新令牌，再使用已保存的 Personal Access Token；两者都不可用时提示重新登录。
+- 服务端动态模型列表、流式对话与工具调用。
+- 额度查询：`/qoder_usage` 命令与账号页面的额度窗口。
+- 按状态码区分错误提示：`401` 提示重新登录，`403` 提示套餐或账号不支持，`429` 提示额度窗口已用尽并让账号进入冷却。
+- 命令回复与错误提示支持中文、英文、俄文、日文。
+
+### Added
+
+- First release: chat in AstrBot with a Qoder international-site (qoder.com) subscription account, without an API key.
+- Two sign-in methods: Personal Access Token exchange and browser device authorization (PKCE), available on the Plugin Views → providers page and through `/qoder_login` in an administrator's private chat.
+- Multi-account storage and switching: credentials are sealed in the AstrBot configuration with a key kept in the plugin data directory; supports a default account, per-model account binding and automatic fallback.
+- Automatic renewal of expired logins: the refresh token first, then the saved Personal Access Token; when neither works, the plugin asks you to sign in again.
+- Server-side model list, streaming chat and tool calls.
+- Quota queries: the `/qoder_usage` command and the quota panel on the account page.
+- Error messages split by status code: `401` asks for a new sign-in, `403` reports that the plan or account may not support the model, `429` reports that the quota window is used up and cools the account down.
+- Command replies and error messages in Chinese, English, Russian and Japanese.

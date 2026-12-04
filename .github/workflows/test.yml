@@ -1,0 +1,81 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install plugin development dependencies
+        run: uv sync
+
+      - name: Lint plugin
+        run: |
+          uv run ruff format --check .
+          uv run ruff check .
+
+      - name: Run framework-free tests
+        run: uv run python tests/run_unit_tests.py
+
+      - name: Type-check framework-free modules
+        run: uv run mypy
+
+      - name: Run Plugin View regressions
+        run: node tests/view_test.mjs
+
+  integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The declared minimum and the newest release verified locally.
+        astrbot: ["v4.27.1", "v4.30.3"]
+    name: integration (AstrBot ${{ matrix.astrbot }})
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+        with:
+          path: astrbot_plugin_qoder_oauth
+
+      - name: Checkout AstrBot
+        uses: actions/checkout@v4
+        with:
+          repository: AstrBotDevs/AstrBot
+          ref: ${{ matrix.astrbot }}
+          path: AstrBot
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install AstrBot test environment
+        working-directory: AstrBot
+        run: uv sync
+
+      - name: Run plugin integration regressions
+        run: |
+          "$GITHUB_WORKSPACE/AstrBot/.venv/bin/python" \
+            "$GITHUB_WORKSPACE/astrbot_plugin_qoder_oauth/tests/run_integration_tests.py"

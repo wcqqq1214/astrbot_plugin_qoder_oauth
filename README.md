@@ -1,0 +1,142 @@
+<h1 align="center">Qoder 订阅登录</h1>
+
+<p align="center">
+  在 AstrBot 中使用 Qoder（qoder.com）订阅账号对话，无需 API Key。
+</p>
+
+<p align="center">
+  <a href="https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/version-0.1.0-2563EB?style=flat-square" alt="Version 0.1.0"></a>
+  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/AstrBot-%E2%89%A54.27.1-0EA5E9?style=flat-square" alt="AstrBot ≥ 4.27.1"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-%E2%89%A53.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python ≥ 3.12"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-64748B?style=flat-square" alt="License: AGPL-3.0"></a>
+</p>
+
+<p align="center">
+  <strong>简体中文</strong> · <a href="README_en.md">English</a>
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#添加模型">添加模型</a> ·
+  <a href="#账号与额度管理">账号与额度</a> ·
+  <a href="#错误提示">错误提示</a> ·
+  <a href="#常见问题">常见问题</a> ·
+  <a href="#风险提示">风险提示</a>
+</p>
+
+---
+
+使用 Qoder 国际站（qoder.com）订阅内置的额度，不消耗 API 余额。需要 **AstrBot 4.27.1+**、Python 3.12+ 和一个 Qoder 订阅账号。
+
+> [!WARNING]
+> 本插件通过 Qoder 官方客户端的私有接口使用订阅额度，并非 Qoder 官方公开的 API。这样使用可能违反 Qoder 的服务条款，并可能导致账号被限制或封禁。请先阅读[风险提示](#风险提示)并自行评估。
+
+## 功能
+
+- **两种登录方式**：Personal Access Token 交换、浏览器设备授权（PKCE）。
+- **多账号**：独立存储、切换、默认账号、模型绑定与自动回退。
+- **自动续期**：登录过期时自动刷新；刷新失效时提示重新登录。
+- **对话**：服务端动态模型列表、流式回复与工具调用。
+- **额度**：额度查询命令与 Plugin Views 账号管理页。
+
+范围限制：仅支持 Qoder 国际站（qoder.com），不支持 Qoder CN、Qoder Teams 与千问办公。仅支持文本对话，不支持图片与音频输入。
+
+## 快速开始
+
+### 方式一：Personal Access Token（最短路径）
+
+1. 打开 [Qoder 集成页面](https://qoder.com/account/integrations)，创建一个 Personal Access Token（以 `pt-` 开头）。
+2. 打开插件详情页 **Plugin Views → providers**，点击 **新增账号 → Personal access token**，粘贴令牌并保存。
+3. 在 AstrBot 模型配置中选择 **Qoder Subscribe** 添加模型，见[添加模型](#添加模型)。
+
+### 方式二：浏览器设备授权
+
+1. 打开插件详情页 **Plugin Views → providers**，点击 **新增账号 → Browser authorization**。
+2. 在浏览器中打开页面给出的授权链接并确认登录。
+3. 页面显示登录成功后，在 AstrBot 模型配置中添加模型。
+
+两种方式都支持添加多个账号，同一账号重复登录会更新已有记录，不会产生重复账号。
+
+管理员也可以在**私聊**中使用命令登录：
+
+| 命令 | 说明 |
+| --- | --- |
+| `/qoder_login pat <token>` | 使用 Personal Access Token 登录。 |
+| `/qoder_login device` | 发起浏览器设备授权登录。 |
+| `/qoder_login cancel` | 取消当前私聊中正在等待的登录。 |
+
+> [!IMPORTANT]
+> 令牌属于敏感凭据，只应在私聊或 Dashboard 中输入，不要在群聊中发送。登录成功后建议到 Qoder 集成页面删除该令牌。
+
+## 添加模型
+
+1. 在 AstrBot 的 **模型** 配置中新增模型，供应商来源选择 **Qoder Subscribe**。
+2. 模型名称填写 `qoder/<目录 key>`，例如 `qoder/qfmodel`。插件会在启动后从 Qoder 读取当前账号可用的模型列表，模型下拉框中会列出这些 ID。
+3. 如需为单个模型指定账号，在模型配置的 **绑定账号** 中选择；留空则跟随默认账号。
+
+模型 ID 由插件维护，`qoder/` 前缀用于区分来源。目录读取失败时回退到 `qoder/qfmodel`。
+
+## 账号与额度管理
+
+所有账号均在 **Plugin Views → providers** 页面管理：
+
+- **查看额度**：账号行内显示额度池与重置时间，页面可见时每 30 秒自动刷新。
+- **编辑与停用**：修改名称、切换路由、重新登录或移除账号；右侧开关用于启用或停用账号。
+- **默认账号与模型绑定**：多账号时可设置默认账号，或在模型配置中为单个模型指定账号。
+- **自动回退**：将账号路由设为 **自动回退** 后，当前账号额度用尽、登录过期或网络临时故障时，会按列表顺序尝试其他已启用账号；一旦开始输出内容，当轮请求不再中途切换。
+
+额度也可以通过命令查询：
+
+| 命令 | 说明 |
+| --- | --- |
+| `/qoder_usage` | 查看当前模型绑定账号的剩余额度。 |
+
+## 错误提示
+
+| 情况 | 提示 | 插件行为 |
+| --- | --- | --- |
+| `401` 登录失效 | 请重新登录 | 先尝试刷新一次；刷新被拒绝时要求重新登录。 |
+| `403` 套餐或账号不支持 | 当前账号或套餐可能不支持该模型 | 不重试，也不切换账号。 |
+| `429` 额度窗口用尽 | 额度窗口已用尽，请等待重置或切换账号 | 标记账号冷却，冷却期间不再调用；自动回退时会尝试下一个账号。 |
+
+## 插件设置
+
+| 配置项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `chat_language` | `auto` | 命令回复与错误提示语言（`auto`、`zh-CN`、`en-US`、`ru-RU`、`ja-JP`）。 |
+
+## 常见问题
+
+### 需要配置代理？
+
+可在 **Qoder Subscribe** 来源的 `proxy` 中填写代理。登录、额度查询与对话都会使用该代理。
+
+### AstrBot 运行在 Docker 或远程服务器上？
+
+两种登录方式都不需要在本机安装 Qoder 客户端。设备授权在浏览器中完成，服务器只需能访问 `qoder.com`、`openapi.qoder.sh` 与 `api3.qoder.sh`。
+
+### 提示需要重新登录？
+
+Qoder 的登录凭据会过期。插件会先使用刷新令牌续期，再尝试用已保存的 Personal Access Token 换取新的登录凭据；两者都不可用时，需要在账号页面重新登录。
+
+### 为什么每个账号的设备标识不同？
+
+插件在首次登录时为每个账号随机生成一个 UUID v4 设备标识并固定保存，与 Qoder 桌面客户端的设备标识规则一致。重新登录同一账号时沿用原标识。
+
+## 风险提示
+
+- **服务条款**：Qoder 的服务条款可能限制通过官方客户端以外的方式访问其服务。本插件使用官方客户端的私有接口，**可能违反这些条款**，并可能导致账号被限制、封禁或额度被清零。是否使用请自行评估，插件作者不对此承担任何责任。
+- **适用范围**：仅建议在个人自托管环境中使用本人账号。请勿用于商业用途、共享账号或绕过地区限制。
+- **稳定性**：接口并非公开 API，可能随时变更。Qoder 调整签名、令牌或接口后，插件可能需要更新才能继续工作。
+
+## 安全与说明
+
+- **凭据与备份**：账号凭据加密存储在 `data/cmd_config.json`，密钥位于 `data/plugin_data/astrbot_plugin_qoder_oauth/credential.key`（可用 `QODER_OAUTH_CREDENTIAL_KEY_FILE` 自定义路径）。备份或迁移时请一并保留密钥文件。
+- **访问安全**：公网访问 AstrBot Dashboard 请使用 HTTPS、VPN 或 SSH 隧道。
+- **数据流向**：对话内容会发送到 Qoder 的服务器，请勿发送敏感信息。
+
+## 开发与许可证
+
+测试与发布流程见[开发说明](docs/development.md)，账号存储、路由规则与 WebUI 接口见[接口说明](docs/provider-routing-api.md)。
+
+协议层移植自 [CLIProxyAPI](https://github.com/ufec/CLIProxyAPI)（MIT），详见 [NOTICE.md](NOTICE.md)。本插件以 AGPL-3.0 发布。
