@@ -1,0 +1,26 @@
+{
+  "metadata": {
+    "display_name": "Qoder 订阅登录",
+    "short_desc": "用 Qoder 订阅在 AstrBot 聊天，无需 API Key。",
+    "desc": "支持 PAT 与设备流登录，可管理多账号、查看额度并动态拉取模型。"
+  },
+  "pages": {
+    "providers": {
+      "title": "Qoder 账号",
+      "description": "管理 Qoder 账号、路由设置与订阅额度。"
+    }
+  },
+  "config": {
+    "chat_language": {
+      "description": "聊天回复语言",
+      "labels": [
+        "跟随系统语言",
+        "简体中文",
+        "English",
+        "Русский",
+        "日本語"
+      ],
+      "hint": "命令回复与错误提示的语言。插件页面语言跟随管理面板。修改后需重载插件。"
+    }
+  }
+}

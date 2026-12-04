@@ -1,0 +1,26 @@
+{
+  "metadata": {
+    "display_name": "Qoder Subscription Sign-in",
+    "short_desc": "Use your Qoder subscription in AstrBot without an API key.",
+    "desc": "Sign in with a personal access token or the device flow, manage multiple accounts, check quotas, and fetch the model list dynamically."
+  },
+  "pages": {
+    "providers": {
+      "title": "Qoder accounts",
+      "description": "Manage Qoder accounts, routing settings, and subscription quotas."
+    }
+  },
+  "config": {
+    "chat_language": {
+      "description": "Chat reply language",
+      "labels": [
+        "Follow system language",
+        "简体中文",
+        "English",
+        "Русский",
+        "日本語"
+      ],
+      "hint": "Language for command replies and chat errors. The plugin page follows the dashboard language. Reload the plugin after changes."
+    }
+  }
+}

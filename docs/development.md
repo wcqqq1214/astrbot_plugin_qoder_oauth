@@ -16,6 +16,8 @@
 
 WebUI assets live under `pages/providers/` (translations in `strings.js`). See [the routing & API guide](provider-routing-api.md) for endpoint and dispatch details.
 
+AstrBot's own translations for the plugin (list metadata, page title and description, settings labels) live in `.astrbot-plugin/i18n/` for `zh-CN`, `en-US`, `ru-RU` and `ja-JP`. `tests/view_test.mjs` keeps them in step with `metadata.yaml`, `_conf_schema.json` and the page dictionary, so update all of them together.
+
 ## Local checks
 
 The plugin's `uv` environment contains development dependencies only; AstrBot provides the runtime libraries (`httpx` and `cryptography`), so `requirements.txt` and `pyproject.toml` keep runtime dependencies empty.

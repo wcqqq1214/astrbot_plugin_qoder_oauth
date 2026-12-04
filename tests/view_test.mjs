@@ -1312,6 +1312,54 @@ assert.equal(page.resolveLanguage("en-GB"), "en");
 assert.equal(page.resolveLanguage("fr-FR"), "en");
 assert.equal(page.resolveLanguage("__proto__"), "en");
 
+// ---------- AstrBot plugin translations ----------
+
+// AstrBot shows these in the plugin list and settings; the dashboard locale
+// picks the file. Keep them in step with metadata.yaml, the settings schema
+// and the page dictionary.
+const i18nDir = join(repoRoot, ".astrbot-plugin/i18n");
+assert.deepEqual(readdirSync(i18nDir).sort(), [
+  "en-US.json",
+  "ja-JP.json",
+  "ru-RU.json",
+  "zh-CN.json",
+]);
+const schema = JSON.parse(read(".astrbot-plugin/../_conf_schema.json"));
+const metadata = Object.fromEntries(
+  read("metadata.yaml")
+    .split("\n")
+    .map((line) => line.match(/^([a-z_]+):\s*(.*?)\s*(?:#.*)?$/))
+    .filter((match) => match && !match[1].startsWith("astrbot_"))
+    .map((match) => [match[1], match[2]]),
+);
+const pageLocales = { "zh-CN": "zh", "en-US": "en", "ru-RU": "ru", "ja-JP": "ja" };
+for (const [locale, key] of Object.entries(pageLocales)) {
+  const native = JSON.parse(read(`.astrbot-plugin/i18n/${locale}.json`));
+  assert.equal(native.pages.providers.title, page.strings[key].title, `${locale} page title`);
+  assert.ok(native.pages.providers.description, `${locale} page description`);
+  for (const field of ["display_name", "short_desc", "desc"]) {
+    assert.ok(native.metadata[field], `${locale} metadata.${field}`);
+  }
+  assert.ok(native.config.chat_language.description, `${locale} chat_language description`);
+  assert.ok(native.config.chat_language.hint, `${locale} chat_language hint`);
+  assert.equal(
+    native.config.chat_language.labels.length,
+    schema.chat_language.options.length,
+    `${locale} chat_language labels match schema option count`,
+  );
+  if (locale === "zh-CN") {
+    // The default locale must not drift from the untranslated sources.
+    assert.deepEqual(native.metadata, {
+      display_name: metadata.display_name,
+      short_desc: metadata.short_desc,
+      desc: metadata.desc,
+    });
+    assert.equal(native.config.chat_language.description, schema.chat_language.description);
+    assert.equal(native.config.chat_language.hint, schema.chat_language.hint);
+    assert.deepEqual(native.config.chat_language.labels, schema.chat_language.labels);
+  }
+}
+
 // ---------- Independent panels and the bounded queue ----------
 
 const many = Array.from({ length: 6 }, (_, index) => ({
