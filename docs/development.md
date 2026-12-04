@@ -65,7 +65,7 @@ Pushing to `main` runs tests without publishing. To cut a release:
 
 1. Bump the version in `metadata.yaml`, `pyproject.toml`, `main.py` and both README badges, then run `uv lock`.
 2. Add a bilingual `## [vX.Y.Z]` section to `CHANGELOG.md` (Chinese first, then English).
-3. Verify `python3 .github/scripts/release_check.py versions`, the local checks and CI on the target commit.
+3. Verify `uv run python .github/scripts/release_check.py versions`, the local checks and CI on the target commit.
 4. Create and push the `vX.Y.Z` tag (local tags do not trigger releases).
 
 The release workflow validates the tag and `CHANGELOG.md` entry, packages runtime files per `.gitattributes`, and publishes the GitHub release using that changelog section.
