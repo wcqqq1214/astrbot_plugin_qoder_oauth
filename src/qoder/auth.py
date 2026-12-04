@@ -85,6 +85,15 @@ class IdentityError(QoderError):
     default_message = "Qoder did not report a user id for this account."
 
 
+class DeviceAuthTimeout(QoderError):
+    """The device flow was not authorized before the wait ran out."""
+
+    message_key = "error.device_timeout"
+    default_message = (
+        "The Qoder sign-in timed out before it was authorized. Start it again."
+    )
+
+
 @dataclass(frozen=True)
 class JobToken:
     """A ``jt-`` job token and its refresh token."""
@@ -434,9 +443,7 @@ async def poll_device_token(
                         expires_at_ms=device_expires_at_ms(payload),
                     )
         if clock() >= deadline:
-            raise QoderError(
-                "The Qoder sign-in timed out before it was authorized. Start it again."
-            )
+            raise DeviceAuthTimeout()
         await sleep(interval)
 
 
@@ -466,6 +473,7 @@ async def job_token_from_device(
 
 __all__ = [
     "AuthorizationRequest",
+    "DeviceAuthTimeout",
     "DeviceToken",
     "Identity",
     "IdentityError",
