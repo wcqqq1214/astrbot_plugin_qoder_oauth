@@ -37,22 +37,22 @@
 
 ---
 
-使用 Qoder 国际站（qoder.com）订阅内置的额度，不消耗 API 余额。需要 **AstrBot 4.30.3+**、Python 3.12+ 和一个 Qoder 订阅账号。仅支持 Qoder 国际站，不支持 Qoder CN、Qoder Teams 与千问办公；仅支持文本对话，不支持图片与音频输入。
+使用 Qoder 国际站（qoder.com）订阅内置的额度，不消耗 API 余额。需要 **AstrBot 4.30.3+**、Python 3.12+ 和一个 Qoder 订阅账号。只支持 Qoder 国际站和文本对话：Qoder CN、Qoder Teams、千问办公以及图片、音频输入都不支持。
 
 > [!WARNING]
-> 本插件通过 Qoder 官方客户端的私有接口使用订阅额度，并非 Qoder 官方公开的 API。这样使用可能违反 Qoder 的服务条款，并可能导致账号被限制或封禁。请先阅读[风险提示](#风险提示)并自行评估。
+> 本插件通过 Qoder 官方客户端的私有接口使用订阅额度，并非官方公开的 API，可能违反 Qoder 的服务条款并导致账号被限制或封禁，详见[风险提示](#风险提示)。
 
 ## 快速开始
 
-### 方式一：Personal Access Token（最短路径）
+### 方式一：Personal Access Token（推荐）
 
 1. 打开 [Qoder 集成页面](https://qoder.com/account/integrations)，创建一个 Personal Access Token（以 `pt-` 开头）。
-2. 打开插件详情页 **Plugin Views → providers**，点击 **新增账号 → Personal access token**，粘贴令牌并保存。
+2. 打开插件详情页 **Plugin Views → providers**，点击 **新增账号 → 个人访问令牌**，粘贴令牌并保存。
 3. 在 AstrBot 模型配置中选择 **Qoder Subscribe** 添加模型，见[添加模型](#添加模型)。
 
 ### 方式二：浏览器设备授权（支持多账号）
 
-1. 打开插件详情页 **Plugin Views → providers**，点击 **新增账号 → Browser authorization**。
+1. 打开插件详情页 **Plugin Views → providers**，点击 **新增账号 → 浏览器授权**。
 2. 在浏览器中打开页面给出的授权链接并确认登录。
 3. 页面显示登录成功后，在 AstrBot 模型配置中添加模型。
 

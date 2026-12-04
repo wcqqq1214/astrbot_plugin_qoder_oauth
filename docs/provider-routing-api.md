@@ -18,7 +18,12 @@ All endpoints are mounted under `/astrbot_plugin_qoder_oauth/` through AstrBot's
 | `POST device/poll` | Poll an owned device login (`session_id`); returns `starting`, `pending`, `saving`, `success`, `error` or `timeout`. |
 | `POST device/cancel` | Cancel a pending device login (`session_id`). |
 
-Errors are returned as `{"status": "error", "message": "<code>"}`. Codes are stable identifiers the Plugin View translates: credential-store codes (`invalid_request`, `invalid_name`, `invalid_credentials`, `not_logged_in`, `reauth_required`, `refresh_failed`, `cooling`, `provider_not_found`, `provider_exists`, `provider_disabled`, `model_not_found`, `migration_pending`, `account_in_use`, `account_has_models`, `save_failed`, `configuration_unavailable`), login codes (`pat_refused`, `identity_unavailable`, `network_error`, `login_failed`, `login_expired`, `login_starting`, `login_saving`, `login_in_use`, `login_sessions_full`, `login_sessions_full_user`), `usage_failed`, `models_failed`, and `incompatible_astrbot` (HTTP 503).
+Errors are returned as `{"status": "error", "message": "<code>"}`. Codes are stable identifiers the Plugin View translates.
+
+- Credential store: `invalid_request`, `invalid_name`, `invalid_credentials`, `not_logged_in`, `reauth_required`, `refresh_failed`, `cooling`, `provider_not_found`, `provider_exists`, `provider_disabled`, `model_not_found`, `migration_pending`, `account_in_use`, `account_has_models`, `save_failed`, `configuration_unavailable`.
+- Login: `pat_refused`, `identity_unavailable`, `network_error`, `login_failed`, `login_expired`, `login_starting`, `login_saving`, `login_in_use`, `login_sessions_full`, `login_sessions_full_user`.
+- Quota and models: `usage_failed`, `models_failed`.
+- Compatibility: `incompatible_astrbot` (HTTP 503).
 
 ## Single AstrBot source and account selection
 

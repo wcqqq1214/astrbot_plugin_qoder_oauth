@@ -37,14 +37,14 @@
 
 ---
 
-Uses the quota included with a Qoder international-site (qoder.com) subscription rather than an API balance. Requires **AstrBot 4.30.3+**, Python 3.12+ and a Qoder subscription account. Only the international site is supported: Qoder CN, Qoder Teams and QwenWork are not. Text chat only; image and audio input are not supported.
+Uses the quota included with a Qoder international site (qoder.com) subscription rather than an API balance. Requires **AstrBot 4.30.3+**, Python 3.12+ and a Qoder subscription account. Only the international site and text chat are supported: Qoder CN, Qoder Teams, QwenWork, and image or audio input are not.
 
 > [!WARNING]
-> This plugin uses the private endpoints of Qoder's own client to spend subscription quota. It is not an official Qoder API. Doing so may violate Qoder's Terms of Service and may get your account restricted or banned. Read the [risk notice](#risk-notice) and decide for yourself.
+> This plugin spends subscription quota through the private endpoints of Qoder's own client rather than an official Qoder API, which may violate Qoder's Terms of Service and get your account restricted or banned; see the [risk notice](#risk-notice).
 
 ## Quick start
 
-### Option 1: Personal Access Token (shortest path)
+### Option 1: Personal Access Token (recommended)
 
 1. Open the [Qoder integrations page](https://qoder.com/account/integrations) and create a Personal Access Token (it starts with `pt-`).
 2. Open **Plugin Views → providers** on the plugin detail page, click **Add account → Personal access token**, paste the token and save.
