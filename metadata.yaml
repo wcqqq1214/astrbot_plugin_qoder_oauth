@@ -1,0 +1,14 @@
+name: astrbot_plugin_qoder_oauth # 插件唯一识别名，以 astrbot_plugin_ 前缀开头
+display_name: Qoder 订阅登录 # 用于展示的名字
+short_desc: 用 Qoder 订阅在 AstrBot 聊天，无需 API Key。 # 紧凑 UI 使用的短描述
+desc: 支持 PAT 与设备流登录，可管理多账号、查看额度并动态拉取模型。
+version: 0.1.0
+author: wcqqq1214
+repo: https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth
+category: provider_adapter
+tags:
+  - LLM
+  - provider
+  - qoder
+  - oauth
+astrbot_version: ">=4.27.1"

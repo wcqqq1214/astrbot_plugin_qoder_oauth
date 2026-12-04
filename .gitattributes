@@ -1,0 +1,11 @@
+# Release archives (git archive) carry only runtime files.
+/.github export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.python-version export-ignore
+/NOTICE.md export-ignore
+/docs export-ignore
+/images export-ignore
+/tests export-ignore
+/pyproject.toml export-ignore
+/uv.lock export-ignore
