@@ -1,11 +1,13 @@
-# Release archives (git archive) carry only runtime files.
+# Release archives (git archive) carry only the files AstrBot loads at runtime.
+# README links point at GitHub for the docs left out here.
 /.github export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /.python-version export-ignore
-/NOTICE.md export-ignore
+/AGENTS.md export-ignore
+/CHANGELOG.md export-ignore
+/CLAUDE.md export-ignore
 /docs export-ignore
-/images export-ignore
 /tests export-ignore
 /pyproject.toml export-ignore
 /uv.lock export-ignore
