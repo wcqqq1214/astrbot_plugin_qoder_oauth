@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wcqqq1214/astrbot_plugin_qoder_oauth/main/logo.png" alt="Qoder Subscribe" width="200">
+</p>
+
 <h1 align="center">Qoder Subscribe</h1>
 
 <p align="center">

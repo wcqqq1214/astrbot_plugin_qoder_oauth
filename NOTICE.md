@@ -44,6 +44,19 @@ Copyright (c) 2026 magpie-community contributors
 
 Licence: MIT.
 
+## Qoder icon
+
+`logo.png` is Qoder's icon from lobe-icons —
+<https://github.com/lobehub/lobe-icons>,
+`packages/static-png/light/qoder-color.png`.
+
+Copyright (c) 2023 LobeHub
+
+Licence: MIT — <https://github.com/lobehub/lobe-icons/blob/master/LICENSE>.
+
+The Qoder mark is a trademark of its owner; it is included only to identify the
+service this plugin signs in to.
+
 ## This plugin
 
 Everything else is original to this plugin and is licensed under the GNU Affero
