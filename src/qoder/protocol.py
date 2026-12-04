@@ -337,10 +337,10 @@ def parse_function_call(value: str) -> FunctionCall | None:
     except ValueError:
         framed = None
     if isinstance(framed, dict):
-        name = str(framed.get("name") or "").strip()
-        arguments = framed.get("arguments")
-        if name and isinstance(arguments, dict):
-            return FunctionCall(name=name, arguments=_compact(arguments))
+        framed_name = str(framed.get("name") or "").strip()
+        framed_arguments = framed.get("arguments")
+        if framed_name and isinstance(framed_arguments, dict):
+            return FunctionCall(name=framed_name, arguments=_compact(framed_arguments))
     match = _FUNCTION_RE.search(value)
     if not match:
         return None
