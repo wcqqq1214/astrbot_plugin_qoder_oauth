@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="logo-dark.png">
-    <img src="logo.png" alt="Qoder Subscribe" width="200">
+    <img src="logo-light.png" alt="Qoder Subscribe" width="200">
   </picture>
 </p>
 

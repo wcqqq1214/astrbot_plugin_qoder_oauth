@@ -11,4 +11,6 @@
 /tests export-ignore
 /pyproject.toml export-ignore
 /uv.lock export-ignore
+# README-only logos; AstrBot loads logo.png.
 /logo-dark.png export-ignore
+/logo-light.png export-ignore
