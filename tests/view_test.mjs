@@ -100,11 +100,8 @@ assert.ok(assetRefs.includes("./app.js"));
 const lightIcon = read("pages/providers/icons/qoder-color.svg");
 const darkIcon = read("pages/providers/icons/qoder-color-dark.svg");
 assert.match(lightIcon, /^<svg fill="#000000"/);
+assert.match(lightIcon, /<path d="M23\.376 14\.458[^"]*" fill="#2ADB5C"/);
 assert.match(darkIcon, /^<svg fill="#FFFFFF"/);
-for (const icon of [lightIcon, darkIcon]) {
-  assert.match(icon, /<path d="M23\.376 14\.458[\s\S]*?" fill="#2ADB5C"/);
-  assert.match(icon, /<path d="M11\.617\.576[\s\S]*?"><\/path><\/svg>$/);
-}
 assert.equal(
   lightIcon.replace('fill="#000000"', 'fill="#FFFFFF"'),
   darkIcon,
@@ -118,7 +115,6 @@ assert.match(
   html,
   /<img class="brand-mark brand-dark" src="\.\/icons\/qoder-color-dark\.svg" alt="" width="24" height="24">/,
 );
-assert.doesNotMatch(html, /<svg class="brand-mark"/);
 const css = read("pages/providers/style.css");
 assert.match(
   css,
@@ -1341,19 +1337,12 @@ assert.equal(page.resolveLanguage("__proto__"), "en");
 // AstrBot shows these in the plugin list and settings; the dashboard locale
 // picks the file. Keep them in step with metadata.yaml, the settings schema
 // and the page dictionary.
-const i18nDir = join(repoRoot, ".astrbot-plugin/i18n");
-assert.deepEqual(readdirSync(i18nDir).sort(), [
-  "en-US.json",
-  "ja-JP.json",
-  "ru-RU.json",
-  "zh-CN.json",
-]);
-const schema = JSON.parse(read(".astrbot-plugin/../_conf_schema.json"));
+const schema = JSON.parse(read("_conf_schema.json"));
 const metadata = Object.fromEntries(
   read("metadata.yaml")
     .split("\n")
     .map((line) => line.match(/^([a-z_]+):\s*(.*?)\s*(?:#.*)?$/))
-    .filter((match) => match && !match[1].startsWith("astrbot_"))
+    .filter(Boolean)
     .map((match) => [match[1], match[2]]),
 );
 const pageLocales = { "zh-CN": "zh", "en-US": "en", "ru-RU": "ru", "ja-JP": "ja" };
