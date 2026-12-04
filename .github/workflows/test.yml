@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - main
+  # Catch AstrBot releases that change internals the plugin relies on.
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -15,15 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        run: python3.12 -m pip install --disable-pip-version-check "uv==0.13.10"
 
       - name: Install plugin development dependencies
         run: uv sync --frozen
@@ -50,29 +53,44 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The declared minimum and the newest release verified locally.
-        astrbot: ["v4.27.1", "v4.30.3"]
+        # Pushes and pull requests test the declared minimum and the newest
+        # release verified locally; the weekly run tests whatever AstrBot
+        # released last.
+        astrbot: ${{ fromJSON(github.event_name == 'schedule' && '["latest"]' || '["v4.27.1", "v4.30.3"]') }}
     name: integration (AstrBot ${{ matrix.astrbot }})
     steps:
       - name: Checkout plugin
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: astrbot_plugin_qoder_oauth
 
+      - name: Resolve AstrBot release
+        id: astrbot
+        run: |
+          REF="${{ matrix.astrbot }}"
+          if [ "$REF" = "latest" ]; then
+            REF="$(git ls-remote --tags --refs https://github.com/AstrBotDevs/AstrBot.git 'v*' \
+              | sed 's#.*refs/tags/##' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V | tail -1)"
+          fi
+          echo "Testing against AstrBot $REF"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
       - name: Checkout AstrBot
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: AstrBotDevs/AstrBot
-          ref: ${{ matrix.astrbot }}
+          ref: ${{ steps.astrbot.outputs.ref }}
           path: AstrBot
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        run: python3.12 -m pip install --disable-pip-version-check "uv==0.13.10"
 
       - name: Install AstrBot test environment
         working-directory: AstrBot
