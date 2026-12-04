@@ -93,14 +93,38 @@ for (const ref of assetRefs) {
 }
 assert.ok(assetRefs.includes("./style.css"));
 assert.ok(assetRefs.includes("./app.js"));
-assert.doesNotMatch(html, /<img/);
-assert.doesNotMatch(html, /icons\//);
 
-// Qoder's mark in the heading comes from lobe-icons: its dark half is
-// currentColor, so it follows the light and dark theme, and its green half
-// keeps the brand colour.
-assert.match(html, /<svg class="brand-mark" viewBox="0 0 24 24" fill="currentColor"/);
-assert.match(html, /<svg class="brand-mark"[\s\S]*?<path fill="#2ADB5C" d="M23\.376 14\.458/);
+// Qoder's mark in the heading comes from lobe-icons: the light and dark
+// variants differ only in the root fill, so the page swaps files with the
+// theme, and the green half keeps the brand colour.
+const lightIcon = read("pages/providers/icons/qoder-color.svg");
+const darkIcon = read("pages/providers/icons/qoder-color-dark.svg");
+assert.match(lightIcon, /^<svg fill="#000000"/);
+assert.match(darkIcon, /^<svg fill="#FFFFFF"/);
+for (const icon of [lightIcon, darkIcon]) {
+  assert.match(icon, /<path d="M23\.376 14\.458[\s\S]*?" fill="#2ADB5C"/);
+  assert.match(icon, /<path d="M11\.617\.576[\s\S]*?"><\/path><\/svg>$/);
+}
+assert.equal(
+  lightIcon.replace('fill="#000000"', 'fill="#FFFFFF"'),
+  darkIcon,
+  "the dark icon differs from the light icon only in the root fill",
+);
+assert.match(
+  html,
+  /<img class="brand-mark brand-light" src="\.\/icons\/qoder-color\.svg" alt="" width="24" height="24">/,
+);
+assert.match(
+  html,
+  /<img class="brand-mark brand-dark" src="\.\/icons\/qoder-color-dark\.svg" alt="" width="24" height="24">/,
+);
+assert.doesNotMatch(html, /<svg class="brand-mark"/);
+const css = read("pages/providers/style.css");
+assert.match(
+  css,
+  /\.brand-dark,\s*:root\[data-theme="dark"\] \.brand-light \{\s*display: none;/,
+);
+assert.match(css, /:root\[data-theme="dark"\] \.brand-dark \{\s*display: block;/);
 
 // None of the template's Codex/OpenAI-only UI.
 for (const [label, text] of [

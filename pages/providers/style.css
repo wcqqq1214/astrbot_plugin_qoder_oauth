@@ -237,13 +237,20 @@ summary:focus-visible {
   letter-spacing: -0.3px;
   line-height: 1.4;
 }
-/* Qoder's mark in the heading, from lobe-icons (MIT): its dark half is
-   currentColor, so it follows the light and dark theme, and its green half
-   keeps the brand colour. */
+/* Qoder's mark in the heading, from lobe-icons (MIT): the light and dark
+   variants differ only in the colour of the dark half, which follows the
+   page theme, and the green half keeps the brand colour. */
 .brand-mark {
   width: 24px;
   height: 24px;
   flex: none;
+}
+.brand-dark,
+:root[data-theme="dark"] .brand-light {
+  display: none;
+}
+:root[data-theme="dark"] .brand-dark {
+  display: block;
 }
 .updated {
   font-size: 12px;
