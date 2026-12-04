@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Qoder accounts</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="/api/plugin/page/bridge-sdk.js"></script>
+  </head>
+  <body>
+    <main class="account-center">
+      <header class="page-heading">
+        <div class="heading-copy">
+          <h1 id="title">Qoder accounts</h1>
+        </div>
+        <span id="updated" class="updated" role="status"></span>
+        <button id="usage" class="icon-button" type="button" aria-label="Refresh status">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+            <path d="M20 4v5h-5" />
+          </svg>
+        </button>
+        <button id="add-provider" class="button primary with-icon" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <span id="add-provider-label">Add account</span>
+        </button>
+      </header>
+      <p id="page-error" class="error" role="alert" hidden></p>
+      <p id="save-error" class="error" role="alert" hidden></p>
+
+      <!-- Each account owns its independently expandable quota panel. -->
+      <div id="providers" class="provider-list" aria-label="Qoder accounts"></div>
+
+      <!-- Per-model account bindings, from providers/list routing.models. -->
+      <section id="bindings-section" class="panel-card" aria-labelledby="bindings-title" hidden>
+        <div class="panel-copy">
+          <strong id="bindings-title" class="setting-title">Model account bindings</strong>
+          <p id="bindings-hint" class="setting-hint"></p>
+        </div>
+        <div id="bindings" class="binding-list"></div>
+      </section>
+
+      <!-- The Qoder catalogue, from models/list. -->
+      <section id="models-section" class="panel-card" aria-labelledby="models-title">
+        <div class="panel-copy">
+          <strong id="models-title" class="setting-title">Qoder models</strong>
+          <p id="models-hint" class="setting-hint"></p>
+        </div>
+        <div class="models-controls">
+          <label id="models-account-label" for="models-account">Account</label>
+          <select id="models-account" class="select-input"></select>
+          <button id="models-load" class="button" type="button">Load models</button>
+        </div>
+        <p id="models-error" class="error" role="alert" hidden></p>
+        <div id="models-result" class="models-result" aria-live="polite"></div>
+      </section>
+
+      <p class="footnote">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4.5" y="11" width="15" height="10" rx="2" />
+          <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+        </svg>
+        <span id="privacy"></span>
+      </p>
+    </main>
+
+    <dialog id="login-dialog" aria-labelledby="instructions-title">
+      <div class="dialog-heading">
+        <h2 id="instructions-title">Add account</h2>
+        <button id="close-login" class="icon-button" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+          </svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <p id="login-intro" class="dialog-intro"></p>
+        <div id="login-method-field" class="field">
+          <span id="login-method-label" class="field-label">Sign-in method</span>
+          <div class="segmented" role="group" aria-labelledby="login-method-label">
+            <button id="method-pat" type="button" aria-pressed="true">Personal access token</button>
+            <button id="method-device" type="button" aria-pressed="false">Browser authorization</button>
+          </div>
+        </div>
+        <div id="login-name-field" class="field">
+          <label for="login-name">
+            <span id="login-name-label">Account name</span>
+            <span id="login-name-optional" class="field-optional">Optional</span>
+          </label>
+          <input id="login-name" class="text-input" type="text" maxlength="80" autocomplete="off" />
+        </div>
+
+        <!-- PAT: the token is sent once and never kept by this page. -->
+        <div id="pat-panel" class="method-panel">
+          <div class="field">
+            <label for="pat-input"><span id="pat-label">Personal access token</span></label>
+            <input
+              id="pat-input"
+              class="text-input"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="pat-hint"
+            />
+            <p id="pat-hint" class="field-hint"></p>
+            <!-- Mirrors src/qoder/constants.py PAT_MANAGE_URL. -->
+            <p class="field-hint">
+              <a
+                id="pat-manage"
+                href="https://qoder.com/account/integrations"
+                target="_blank"
+                rel="noopener noreferrer"
+              ></a>
+            </p>
+          </div>
+          <p id="pat-notice" class="pat-notice"></p>
+        </div>
+
+        <!-- Shown while a browser authorization is waiting for Qoder. -->
+        <section id="device-panel" class="device-panel" aria-labelledby="device-hint" hidden>
+          <p id="device-hint" class="device-hint"></p>
+          <div id="verify-row" class="link-row">
+            <input id="verify-url" type="text" readonly spellcheck="false" aria-label="Qoder authorization link" />
+            <button id="copy-url" class="link-button" type="button">Copy authorization link</button>
+          </div>
+          <p class="device-actions">
+            <a id="open-verify" class="button small" target="_blank" rel="noopener noreferrer" hidden></a>
+          </p>
+          <p id="copy-status" class="copy-status" role="status"></p>
+        </section>
+
+        <div id="login-state" class="login-state" role="status">
+          <span id="state-icon" class="state-icon" aria-hidden="true"></span>
+          <span class="state-copy">
+            <strong id="status"></strong>
+            <span id="status-detail" class="state-detail"></span>
+          </span>
+          <span id="status-dots" class="quiet-dots" aria-hidden="true" hidden><i></i><i></i><i></i></span>
+        </div>
+        <div id="saved-provider" class="saved-provider" hidden>
+          <span class="provider-icon" aria-hidden="true"><span class="account-glyph"></span></span>
+          <span class="saved-copy">
+            <strong id="saved-name" class="saved-name"></strong>
+            <span id="saved-sub" class="saved-sub" hidden></span>
+          </span>
+        </div>
+        <p id="error" class="error" role="alert" hidden></p>
+      </div>
+      <div class="actions">
+        <button id="cancel" class="button quiet" type="button" hidden>Cancel sign-in</button>
+        <button id="start" class="button primary" type="button" autofocus>Sign in</button>
+        <button id="done" class="button primary" type="button" hidden>Done</button>
+      </div>
+    </dialog>
+
+    <!-- One settings dialog serves every account. app.js binds it to an
+         explicit source ID each time it opens and keeps a draft until saved. -->
+    <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title" aria-describedby="settings-kicker">
+      <div class="dialog-heading settings-heading">
+        <span id="settings-icon" class="provider-icon" aria-hidden="true"></span>
+        <div class="settings-heading-copy">
+          <h2 id="settings-title">—</h2>
+          <p id="settings-kicker" class="settings-kicker">Account settings</p>
+        </div>
+        <button id="close-settings" class="icon-button" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+          </svg>
+        </button>
+      </div>
+      <div class="dialog-body settings-body">
+        <div class="field">
+          <label id="settings-name-label" for="settings-name">Name</label>
+          <input id="settings-name" class="text-input" type="text" maxlength="80" autocomplete="off" aria-describedby="settings-name-hint" />
+          <p id="settings-name-hint" class="field-hint" hidden></p>
+        </div>
+        <div class="field">
+          <span id="settings-routing-label" class="field-label">Routing</span>
+          <div class="segmented" role="group" aria-labelledby="settings-routing-label">
+            <button id="settings-routing-fixed" type="button" aria-pressed="true">Fixed account</button>
+            <button id="settings-routing-auto" type="button" aria-pressed="false">Automatic fallback</button>
+          </div>
+          <p id="settings-routing-help" class="field-hint"></p>
+        </div>
+        <section id="settings-default-section" class="settings-default" aria-labelledby="settings-default-title" hidden>
+          <div class="settings-default-copy">
+            <h3 id="settings-default-title" class="field-label">Default account</h3>
+            <p id="settings-default-help" class="field-hint"></p>
+          </div>
+          <div class="settings-default-action">
+            <span id="settings-default-status" class="settings-default-status" role="status" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg>
+              <span id="settings-default-status-text"></span>
+            </span>
+            <button id="settings-default" class="button" type="button" aria-describedby="settings-default-help">Set as default</button>
+          </div>
+        </section>
+        <!-- Account actions act immediately and never save the draft above. -->
+        <section id="settings-account" class="settings-section" aria-labelledby="settings-account-label">
+          <h3 id="settings-account-label" class="field-label">Account</h3>
+          <div class="settings-account-row">
+            <span id="settings-account-text" class="settings-account-text"></span>
+            <button id="settings-reauth" class="button small" type="button">Sign in again</button>
+          </div>
+          <div id="settings-danger" class="danger-zone">
+            <div class="danger-copy">
+              <strong id="settings-remove-title">Remove account</strong>
+              <span id="settings-remove-hint"></span>
+            </div>
+            <div class="danger-actions">
+              <button id="settings-remove-keep" class="button small quiet" type="button" hidden>Keep</button>
+              <button id="settings-remove" class="button small danger" type="button">Remove</button>
+            </div>
+          </div>
+        </section>
+        <p id="settings-error" class="error" role="alert" hidden></p>
+      </div>
+      <div class="actions">
+        <button id="settings-cancel" class="button quiet" type="button">Cancel</button>
+        <button id="settings-save" class="button primary" type="button">Save</button>
+      </div>
+    </dialog>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

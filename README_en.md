@@ -80,9 +80,10 @@ The plugin owns the `qoder/` prefix, which keeps the source recognisable. When t
 
 All accounts are managed on the **Plugin Views → providers** page:
 
-- **Quota**: each account row shows its quota pools and reset times, refreshed every 30 seconds while the page is visible.
-- **Edit and disable**: rename an account, switch its routing, sign in again or remove it; the switch on the right enables or disables the account.
-- **Default account and model binding**: with several accounts you can set a default account, or pin a single model to an account in the model configuration.
+- **Quota**: click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible.
+- **Edit and disable**: the gear on the right renames an account, switches its routing, signs in again or removes it; the switch enables or disables the account.
+- **Default account and model binding**: with several accounts you can **set the default account** in the gear menu, and pin a single model to an account under **Model account bindings** or in the model's **bound account** field.
+- **Model list**: the **Qoder models** section at the bottom lists the models an account can use; copy a model ID and add it in the AstrBot model configuration.
 - **Automatic fallback**: with an account set to **Automatic fallback**, a used-up quota, an expired login or a temporary network failure makes the plugin try the other enabled accounts in order. Once output has started, the request is not switched mid-turn.
 
 Quota can also be queried from chat:
