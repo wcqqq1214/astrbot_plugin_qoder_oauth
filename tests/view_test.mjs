@@ -96,7 +96,13 @@ assert.ok(assetRefs.includes("./app.js"));
 assert.doesNotMatch(html, /<img/);
 assert.doesNotMatch(html, /icons\//);
 
-// No brand marks, and none of the template's Codex/OpenAI-only UI.
+// Qoder's mark in the heading comes from lobe-icons: its dark half is
+// currentColor, so it follows the light and dark theme, and its green half
+// keeps the brand colour.
+assert.match(html, /<svg class="brand-mark" viewBox="0 0 24 24" fill="currentColor"/);
+assert.match(html, /<svg class="brand-mark"[\s\S]*?<path fill="#2ADB5C" d="M23\.376 14\.458/);
+
+// None of the template's Codex/OpenAI-only UI.
 for (const [label, text] of [
   ["index.html", html],
   ["app.js", appSource],

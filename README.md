@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/wcqqq1214/astrbot_plugin_qoder_oauth/main/logo.png" alt="Qoder Subscribe" width="200">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="logo-dark.png">
+    <img src="logo.png" alt="Qoder Subscribe" width="200">
+  </picture>
 </p>
 
 <h1 align="center">Qoder 订阅登录</h1>

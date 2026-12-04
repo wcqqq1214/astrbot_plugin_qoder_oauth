@@ -46,9 +46,12 @@ Licence: MIT.
 
 ## Qoder icon
 
-`logo.png` is Qoder's icon from lobe-icons —
+`logo.png` and `logo-dark.png` are Qoder's icon from lobe-icons —
 <https://github.com/lobehub/lobe-icons>,
-`packages/static-png/light/qoder-color.png`.
+`packages/static-png/light/qoder-color.png` and
+`packages/static-png/dark/qoder-color.png`. The Plugin View page embeds the
+same icon as inline SVG from `packages/static-svg/icons/qoder-color.svg`, whose
+dark half is `currentColor` so that it follows the light and dark theme.
 
 Copyright (c) 2023 LobeHub
 

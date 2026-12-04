@@ -46,7 +46,7 @@ const modelsLoadButton = byId("models-load");
 // src/qoder/auth.py::pat_is_valid.
 const PAT_PREFIX = "pt-";
 const AUTHORIZE_HOST = "qoder.com";
-// A neutral account glyph. This page deliberately reproduces no brand mark.
+// A neutral account glyph for the account rows.
 const accountIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="3.6"/><path d="M5 19.6a7 7 0 0 1 14 0"/></svg>';
 const chevronIcon = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';

@@ -11,3 +11,4 @@
 /tests export-ignore
 /pyproject.toml export-ignore
 /uv.lock export-ignore
+/logo-dark.png export-ignore
