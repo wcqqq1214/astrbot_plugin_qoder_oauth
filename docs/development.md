@@ -52,11 +52,15 @@ Before registering metadata or WebUI routes, startup validates the `CONFIG_METAD
 
 ### Continuous integration
 
-Pull requests and pushes to `main` run lint, the framework-free unit tests, mypy and the Plugin View tests, then the integration suite against the declared minimum and newest verified AstrBot releases (`.github/workflows/test.yml`; update the newest version there when a newer AstrBot release passes).
+Pull requests and pushes to `main` run lint, the framework-free unit tests, mypy, the version reference check and the Plugin View tests, then the integration suite against the declared minimum and newest verified AstrBot releases (`.github/workflows/test.yml`; update the newest version there when a newer AstrBot release passes).
 
 ### Publishing a release
 
-1. Bump the version in `metadata.yaml`, `pyproject.toml` and `main.py`.
+Pushing to `main` runs tests without publishing. To cut a release:
+
+1. Bump the version in `metadata.yaml`, `pyproject.toml`, `main.py` and both README badges, then run `uv lock`.
 2. Add a bilingual `## [vX.Y.Z]` section to `CHANGELOG.md` (Chinese first, then English).
-3. Run the local checks and CI on the target commit.
-4. Create and push the `vX.Y.Z` tag.
+3. Verify `python3 .github/scripts/release_check.py versions`, the local checks and CI on the target commit.
+4. Create and push the `vX.Y.Z` tag (local tags do not trigger releases).
+
+The release workflow validates the tag and `CHANGELOG.md` entry, packages runtime files per `.gitattributes`, and publishes the GitHub release using that changelog section.
