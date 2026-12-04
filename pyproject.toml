@@ -22,15 +22,18 @@ dev = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Test files must set up sys.path/os.chdir before importing astrbot.
-"tests/*_test.py" = ["E402"]
+# The integration runner must set up sys.path and os.chdir before importing AstrBot.
+"tests/run_integration_tests.py" = ["E402"]
 
 [tool.mypy]
 files = [
     "src/qoder",
+    "src/credential_seal.py",
     "src/credential_store.py",
+    "src/messages.py",
     "src/provider_registry.py",
     "src/provider_routing.py",
+    "src/qoder_client.py",
     "src/transport_pool.py",
 ]
 follow_imports = "skip"
