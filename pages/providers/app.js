@@ -153,6 +153,12 @@ let modelsSequence = 0;
 let modelsState = { loading: false, error: "", models: null, accountId: null };
 let modelsRenderKey = null;
 let bindingsBusy = null;
+const methodSegments = segmentedControl("login-methods", () => login.method, setLoginMethod);
+const routingSegments = segmentedControl(
+  "settings-routing",
+  () => settings?.draft.routing_mode,
+  setSettingsRouting,
+);
 
 function applyLocale(locale) {
   language = resolveLanguage(locale);
@@ -276,6 +282,99 @@ function element(tag, className, value) {
   node.className = className;
   if (value !== undefined) node.textContent = value;
   return node;
+}
+
+// A radio group whose thumb follows the checked option's measured box:
+// 200ms from wherever the thumb is now, direct alignment on resize. Only the
+// checked option is in the Tab order; the arrow keys select and wrap.
+function segmentedControl(groupId, value, onSelect) {
+  const group = byId(groupId);
+  const children = [...group.children];
+  const thumb = children.find((child) => child.className === "segment-thumb");
+  const buttons = children.filter((child) => child.getAttribute("role") === "radio");
+  let geometry = null;
+  let animation = null;
+
+  function place(animate) {
+    const checked = buttons.find((button) => button.getAttribute("aria-checked") === "true");
+    const track = group.getBoundingClientRect();
+    const target = checked?.getBoundingClientRect();
+    // Hidden, or nothing selected: there is no box to follow.
+    if (!target?.width) {
+      animation?.cancel();
+      geometry = null;
+      thumb.style.visibility = "hidden";
+      return;
+    }
+    // Snap to device pixels so the thumb's edges stay crisp.
+    const dpr = window.devicePixelRatio || 1;
+    const snap = (n) => Math.round(n * dpr) / dpr;
+    const next = {
+      left: snap(target.left) - snap(track.left),
+      top: snap(target.top) - snap(track.top),
+      width: snap(target.right) - snap(target.left),
+      height: snap(target.bottom) - snap(target.top),
+    };
+    const previous = geometry;
+    // An unchanged target leaves a running animation alone.
+    if (previous && Object.keys(next).every((key) => previous[key] === next[key])) return;
+    // Read the visible box first: the style and the running animation are
+    // about to change it, and the new animation starts from where it is now.
+    const current = animate && previous ? thumb.getBoundingClientRect() : null;
+    thumb.style.visibility = "visible";
+    thumb.style.width = `${next.width}px`;
+    thumb.style.height = `${next.height}px`;
+    thumb.style.transform = `translate(${next.left}px, ${next.top}px)`;
+    animation?.cancel();
+    if (current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      animation = thumb.animate(
+        [
+          {
+            transform: `translate(${current.left - track.left}px, ${current.top - track.top}px) scaleX(${current.width / next.width})`,
+          },
+          { transform: `translate(${next.left}px, ${next.top}px) scaleX(1)` },
+        ],
+        { duration: 200, easing: "cubic-bezier(.32,.72,0,1)" },
+      );
+    }
+    geometry = next;
+  }
+
+  function sync() {
+    const selected = value();
+    for (const button of buttons) {
+      const on = button.getAttribute("data-value") === selected;
+      button.setAttribute("aria-checked", String(on));
+      button.tabIndex = on ? 0 : -1;
+    }
+    place(true);
+  }
+
+  group.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const enabled = buttons.filter((button) => !button.disabled);
+    const current = enabled.indexOf(event.target);
+    if (current < 0) return;
+    const moves = {
+      Home: 0,
+      End: enabled.length - 1,
+      ArrowRight: (current + 1) % enabled.length,
+      ArrowDown: (current + 1) % enabled.length,
+      ArrowLeft: (current - 1 + enabled.length) % enabled.length,
+      ArrowUp: (current - 1 + enabled.length) % enabled.length,
+    };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    enabled[next].focus();
+    onSelect(enabled[next].getAttribute("data-value"));
+    sync();
+  });
+
+  const observer = new ResizeObserver(() => place(false));
+  observer.observe(group);
+  for (const button of buttons) observer.observe(button);
+  return { sync };
 }
 
 function statusClass(state) {
@@ -1242,10 +1341,8 @@ function renderSettings() {
   nameHint.textContent = nameMissing ? t.nameRequired : "";
   nameHint.hidden = !nameMissing;
   const mode = session.draft.routing_mode;
-  for (const [key, button] of Object.entries(settingsRouting)) {
-    button.setAttribute("aria-pressed", String(key === mode));
-    button.disabled = busy;
-  }
+  for (const button of Object.values(settingsRouting)) button.disabled = busy;
+  routingSegments.sync();
   byId("settings-routing-help").textContent =
     mode === "auto" ? t.routingAutoHelp : t.routingFixedHelp;
   const dirty = Object.keys(settingsChanges(session)).length > 0;
@@ -1503,10 +1600,8 @@ function renderLogin() {
     ? t.introRenew(target ? providerName(target) : loginSourceId)
     : t.intro;
   byId("login-method-field").hidden = !showForm;
-  for (const [key, button] of Object.entries(methodButtons)) {
-    button.setAttribute("aria-pressed", String(key === method));
-    button.disabled = live || phase === "requesting";
-  }
+  for (const button of Object.values(methodButtons)) button.disabled = live || phase === "requesting";
+  methodSegments.sync();
   byId("login-name-field").hidden = !showForm || renewing;
   loginNameInput.disabled = phase === "requesting";
   patPanel.hidden = !(showForm && method === "pat");
@@ -1602,7 +1697,6 @@ function resetLogin(phase) {
 }
 
 function setLoginMethod(method) {
-  if (method !== "pat" && method !== "device") return;
   if (login.method === method) return;
   // Switching methods mid-session would abandon an authorization in flight.
   if (activeSessionId || login.phase === "requesting") return;

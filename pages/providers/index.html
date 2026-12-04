@@ -80,9 +80,10 @@
         <p id="login-intro" class="dialog-intro"></p>
         <div id="login-method-field" class="field">
           <span id="login-method-label" class="field-label">Sign-in method</span>
-          <div class="segmented" role="group" aria-labelledby="login-method-label">
-            <button id="method-pat" type="button" aria-pressed="true">Personal access token</button>
-            <button id="method-device" type="button" aria-pressed="false">Browser authorization</button>
+          <div id="login-methods" class="segmented" role="radiogroup" aria-labelledby="login-method-label">
+            <span class="segment-thumb" aria-hidden="true"></span>
+            <button id="method-pat" type="button" role="radio" data-value="pat" aria-checked="true" tabindex="0">Personal access token</button>
+            <button id="method-device" type="button" role="radio" data-value="device" aria-checked="false" tabindex="-1">Browser authorization</button>
           </div>
         </div>
         <div id="login-name-field" class="field">
@@ -179,9 +180,10 @@
         </div>
         <div class="field">
           <span id="settings-routing-label" class="field-label">Routing</span>
-          <div class="segmented" role="group" aria-labelledby="settings-routing-label">
-            <button id="settings-routing-fixed" type="button" aria-pressed="true">Fixed account</button>
-            <button id="settings-routing-auto" type="button" aria-pressed="false">Automatic fallback</button>
+          <div id="settings-routing" class="segmented" role="radiogroup" aria-labelledby="settings-routing-label">
+            <span class="segment-thumb" aria-hidden="true"></span>
+            <button id="settings-routing-fixed" type="button" role="radio" data-value="fixed" aria-checked="true" tabindex="0">Fixed account</button>
+            <button id="settings-routing-auto" type="button" role="radio" data-value="auto" aria-checked="false" tabindex="-1">Automatic fallback</button>
           </div>
           <p id="settings-routing-help" class="field-hint"></p>
         </div>

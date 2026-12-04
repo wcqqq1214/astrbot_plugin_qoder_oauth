@@ -18,6 +18,7 @@ class Element {
     this.disabled = false;
     this.value = "";
     this._text = "";
+    this.rect = { left: 0, top: 0, width: 0, height: 0 };
   }
   set textContent(value) {
     this._text = String(value);
@@ -41,6 +42,14 @@ class Element {
   }
   removeAttribute(key) {
     delete this.attributes[key];
+  }
+  getBoundingClientRect() {
+    const { left, top, width, height } = this.rect;
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+  animate(keyframes, options) {
+    this.animation = { keyframes, options };
+    return { cancel() {} };
   }
   focus() {
     document.activeElement = this;
@@ -156,6 +165,27 @@ const ids = new Map(
 );
 for (const id of new Set([...appSource.matchAll(/byId\("([^"]+)"\)/g)].map((m) => m[1])))
   assert.ok(ids.has(id), `index.html defines #${id}`);
+
+// The harness builds elements by ID, so the segmented groups get their
+// children from the markup: each option keeps its own tag and attributes.
+// Their layout is flat, with the options side by side.
+for (const id of ["login-methods", "settings-routing"]) {
+  const group = ids.get(id);
+  const inner = html.match(new RegExp(`<div id="${id}"[^>]*>([\\s\\S]*?)</div>`))[1];
+  group.children = [...inner.matchAll(/<(\w+)([^>]*)>/g)].map(([, tag, attrs]) => {
+    const childId = attrs.match(/\bid="([^"]+)"/)?.[1];
+    const node = childId && ids.has(childId) ? ids.get(childId) : new Element(tag);
+    node.tag = tag;
+    for (const [, key, value] of attrs.matchAll(/([\w-]+)="([^"]*)"/g)) node.setAttribute(key, value);
+    node.className = node.getAttribute("class") || "";
+    return node;
+  });
+  const options = group.children.filter((child) => child.tag === "button");
+  group.rect = { left: 0, top: 0, width: options.length * 120 + 2, height: 32 };
+  options.forEach((option, index) => {
+    option.rect = { left: 1 + index * 120, top: 1, width: 120, height: 30 };
+  });
+}
 
 // ---------- Harness ----------
 
@@ -382,8 +412,15 @@ const navigator = {
     },
   },
 };
+// The segmented controls re-measure their options when the layout changes.
+class ResizeObserver {
+  observe() {}
+  disconnect() {}
+}
 const window = {
   AstrBotPluginPage: bridge,
+  devicePixelRatio: 1,
+  matchMedia: () => ({ matches: false }),
   setInterval() {},
   setTimeout() {
     return 1;
@@ -417,7 +454,7 @@ const EXPORTS = `{
 const boot = (globals = {}) =>
   vm.runInNewContext(
     `(async () => {${source}\n await queryUsage(); return ${EXPORTS};})()`,
-    { window, document, navigator, console, URL, ...globals },
+    { window, document, navigator, console, URL, ResizeObserver, ...globals },
   );
 
 const page = await boot();
@@ -679,8 +716,8 @@ assert.match(text("pat-notice"), /删除任何包含令牌的聊天消息/);
 
 page.openLogin();
 assert.equal(text("instructions-title"), "新增账号");
-assert.equal(ids.get("method-pat").getAttribute("aria-pressed"), "true");
-assert.equal(ids.get("method-device").getAttribute("aria-pressed"), "false");
+assert.equal(ids.get("method-pat").getAttribute("aria-checked"), "true");
+assert.equal(ids.get("method-device").getAttribute("aria-checked"), "false");
 assert.ok(shown("pat-panel") && shown("login-name-field") && shown("login-method-field"));
 assert.equal(shown("device-panel"), false);
 assert.equal(text("start"), "登录");
@@ -743,7 +780,7 @@ assert.equal(ids.get("login-dialog").open, false);
 page.openLogin("qoder-pat");
 assert.equal(text("instructions-title"), "重新登录");
 assert.equal(ids.get("login-name-field").hidden, true, "a renewal never renames the account");
-assert.equal(ids.get("method-pat").getAttribute("aria-pressed"), "true");
+assert.equal(ids.get("method-pat").getAttribute("aria-checked"), "true");
 ids.get("pat-input").value = "pt-renew";
 const patRenewal = page.startPatLogin();
 await tick();
@@ -757,9 +794,19 @@ assert.equal(ids.get("login-dialog").open, false);
 // ---------- Device sign-in ----------
 
 page.openLogin();
-assert.equal(ids.get("method-pat").getAttribute("aria-pressed"), "true");
+assert.equal(ids.get("method-pat").getAttribute("aria-checked"), "true");
+const methodThumb = ids.get("login-methods").children[0];
+assert.equal(methodThumb.style.transform, "translate(1px, 1px)");
+const methodKey = (target, key) =>
+  ids.get("login-methods").handlers.keydown({ key, target, preventDefault() {} });
+methodKey(ids.get("method-pat"), "ArrowLeft");
+assert.equal(ids.get("method-device").getAttribute("aria-checked"), "true");
+assert.equal(document.activeElement, ids.get("method-device"), "the arrows select and wrap");
+methodKey(ids.get("method-device"), "ArrowRight");
+assert.equal(ids.get("method-pat").getAttribute("aria-checked"), "true");
 await click(ids.get("method-device"));
-assert.equal(ids.get("method-device").getAttribute("aria-pressed"), "true");
+assert.equal(ids.get("method-device").getAttribute("aria-checked"), "true");
+assert.equal(methodThumb.style.transform, "translate(121px, 1px)", "the thumb follows the checked option");
 assert.equal(shown("pat-panel"), false);
 assert.equal(text("start"), "开始浏览器登录");
 ids.get("login-name").value = "   ";
@@ -988,7 +1035,7 @@ document.activeElement = null;
 // Routing mode is per account and only the changed field is sent.
 await openSettingsFor("工作");
 await click(ids.get("settings-routing-auto"));
-assert.equal(ids.get("settings-routing-auto").getAttribute("aria-pressed"), "true");
+assert.equal(ids.get("settings-routing-auto").getAttribute("aria-checked"), "true");
 assert.match(text("settings-routing-help"), /优先使用此账号.*其他可用账号.*开始输出后不再切换/);
 await click(ids.get("settings-routing-fixed"));
 assert.equal(saveButton.disabled, true, "returning to the starting values is not a change");
@@ -1128,7 +1175,7 @@ assert.equal(settingsBox.open, false, "only one modal is open at a time");
 assert.equal(ids.get("login-dialog").open, true);
 assert.equal(text("instructions-title"), "重新登录");
 assert.equal(
-  ids.get("method-device").getAttribute("aria-pressed"),
+  ids.get("method-device").getAttribute("aria-checked"),
   "true",
   "a renewal reuses the account's method",
 );
@@ -1143,7 +1190,7 @@ assert.equal(ids.get("login-dialog").open, false);
 assert.equal(settingsBox.open, true, "settings return after the login dialog closes");
 assert.equal(text("settings-title"), "工作");
 assert.equal(nameInput.value, "Unsaved draft");
-assert.equal(ids.get("settings-routing-fixed").getAttribute("aria-pressed"), "true");
+assert.equal(ids.get("settings-routing-fixed").getAttribute("aria-checked"), "true");
 assert.equal(saveButton.disabled, false);
 assert.equal(document.activeElement, ids.get("settings-reauth"));
 assert.equal(updateBodies.length, updatesBeforeRenew, "renewing never saves the draft");
@@ -1274,7 +1321,7 @@ assert.equal(shown("models-section"), false);
 assert.equal(shown("bindings-section"), false);
 await click(ids.get("empty-device"));
 assert.equal(ids.get("login-dialog").open, true);
-assert.equal(ids.get("method-device").getAttribute("aria-pressed"), "true");
+assert.equal(ids.get("method-device").getAttribute("aria-checked"), "true");
 await page.closeLogin();
 accounts.push(...savedAccounts);
 routing = { default_account_id: "qoder-pat", models: [{ id: "qoder/qmodel_a", account_id: null }] };
@@ -1629,6 +1676,8 @@ for (const value of [
 // The bridge global the dashboard actually injects.
 const viewBridgeWindow = {
   AstrBotPluginView: bridge,
+  devicePixelRatio: 1,
+  matchMedia: () => ({ matches: false }),
   setInterval() {},
   setTimeout() {
     return 1;

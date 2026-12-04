@@ -33,6 +33,11 @@
   --warn-soft: color-mix(in srgb, var(--warn) 16%, transparent);
   --bad-soft: color-mix(in srgb, var(--bad) 10%, transparent);
   --focus: var(--primary);
+  --segment-track: rgb(0 0 0 / 5%);
+  --segment-thumb: var(--surface);
+  --segment-ring: inset 0 0 0 1px rgb(0 0 0 / 10%), 0 1px 2px rgb(0 0 0 / 5%);
+  --segment-focus: inset 0 0 0 1px var(--surface), 0 0 0 1px var(--primary),
+    0 0 6px 1px color-mix(in srgb, var(--primary) 30%, transparent);
   --radius: 8px;
   --hairline: 1px;
   --surface-ring: 0 0 0 1px var(--line);
@@ -76,6 +81,9 @@
   --warn-text: var(--warn);
   --bad: var(--astrbot-color-error, #ff4d4f);
   --bad-text: var(--bad);
+  --segment-track: rgb(255 255 255 / 7.5%);
+  --segment-thumb: rgb(255 255 255 / 10%);
+  --segment-ring: inset 0 0 0 1px rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 24%);
   --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
   --bad-soft: color-mix(in srgb, var(--bad) 14%, transparent);
@@ -1076,36 +1084,54 @@ dialog::backdrop {
 .switch:focus-visible {
   outline-offset: -4px;
 }
+/* A radio group of a few options. The track is 32px with 1px of padding; a
+   thumb measured from the checked option slides to it in 200ms, and option
+   colours change in 60ms. */
 .segmented {
+  position: relative;
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px;
   max-width: 100%;
-  padding: 2px;
+  min-height: 32px;
+  padding: 1px;
   border-radius: var(--radius);
-  background: var(--muted-surface);
+  background: var(--segment-track);
+}
+.segment-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  border-radius: 7px;
+  background: var(--segment-thumb);
+  box-shadow: var(--segment-ring);
+  transform-origin: left center;
+  pointer-events: none;
 }
 .segmented button {
-  padding: 5px 12px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 0 12px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--secondary);
-  font-size: 12.5px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 20px;
   white-space: nowrap;
-  transition:
-    background 120ms var(--snap),
-    color 120ms var(--snap);
+  transition: color 60ms cubic-bezier(0.4, 0, 0.2, 1);
 }
-.segmented button:hover:not(:disabled) {
+.segmented button:hover:not(:disabled),
+.segmented button[aria-checked="true"] {
   color: var(--text);
 }
-.segmented button[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: var(--medium);
-  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 6%);
+.segmented button:focus-visible {
+  outline: none;
+  box-shadow: var(--segment-focus);
 }
 
 /* The gear sits between the row's main button and its switch. It stays
