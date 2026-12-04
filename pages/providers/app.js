@@ -50,6 +50,9 @@ const AUTHORIZE_HOST = "qoder.com";
 const accountIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="3.6"/><path d="M5 19.6a7 7 0 0 1 14 0"/></svg>';
 const chevronIcon = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+const copyIcon =
+  '<svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+const copiedIcon = '<svg class="icon-copied" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>';
 const stateIcons = {
   ok: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.2 12.4l2.6 2.6 5-5.2"/></svg>',
   warn: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.6v5.2M12 16.4h.01"/></svg>',
@@ -160,6 +163,9 @@ function applyLocale(locale) {
   for (const [id, value] of Object.entries({
     title: t.title,
     "add-provider-label": t.add,
+    "empty-title": t.emptyTitle,
+    "empty-pat": t.methodPat,
+    "empty-device": t.methodDevice,
     "settings-kicker": t.settingsTitle,
     "settings-name-label": t.nameShort,
     "settings-routing-label": t.routingLabel,
@@ -184,11 +190,8 @@ function applyLocale(locale) {
     "open-verify": t.openAuthorize,
     "copy-url": t.copyUrl,
     "bindings-title": t.bindingsTitle,
-    "bindings-hint": t.bindingsHint,
     "models-title": t.modelsTitle,
-    "models-hint": t.modelsHint,
     "models-account-label": t.modelsAccountLabel,
-    privacy: t.privacy,
   }))
     byId(id).textContent = value;
   closeButton.setAttribute("aria-label", t.close);
@@ -643,6 +646,12 @@ function renderProviders() {
     current.some((child, index) => child !== order[index])
   )
     providerList.replaceChildren(...order);
+  // With no account the empty state carries the actions, so the heading's
+  // own add button and the catalogue step aside.
+  const empty = !providers.length;
+  byId("empty-state").hidden = !empty;
+  byId("add-provider").hidden = empty;
+  byId("models-section").hidden = empty;
   renderBindings();
   renderModelsSection();
   // The login result card reads the saved provider from this list.
@@ -949,7 +958,7 @@ function routingModels() {
 
 function renderBindings() {
   const models = routingModels();
-  byId("bindings-section").hidden = !models.length;
+  byId("bindings-section").hidden = !models.length || !providers.length;
   const order = [];
   for (const model of models) {
     const node = bindingRow(model.id);
@@ -1010,14 +1019,16 @@ async function updateBinding(modelId, accountId) {
 function modelRow(model) {
   const row = element("tr");
   const idCell = element("td");
-  const idBox = element("div", "model-id");
   const id = String(model.id || "");
-  const copy = element("button", "button small", t.copyId);
+  // The ID is the thing worth taking away, so it is itself the copy button.
+  const copy = element("button", "model-id");
   copy.type = "button";
   copy.setAttribute("aria-label", `${t.copyId} ${id}`);
+  copy.setAttribute("title", t.copyId);
+  copy.innerHTML = copyIcon + copiedIcon;
+  copy.append(element("code", "", id));
   copy.addEventListener("click", () => void copyModelId(model, copy));
-  idBox.append(element("code", "", id), copy);
-  idCell.append(idBox);
+  idCell.append(copy);
   const nameCell = element("td");
   nameCell.append(element("span", "", String(model.name || model.key || "")));
   const tags = [];
@@ -1034,6 +1045,7 @@ function modelRow(model) {
     "model-limits",
     `${formatTokens(model.max_input_tokens)} / ${formatTokens(model.max_output_tokens)}`,
   );
+  limitsCell.setAttribute("data-label", t.modelsColLimits);
   row.append(idCell, nameCell, priceCell, limitsCell);
   return row;
 }
@@ -1061,7 +1073,6 @@ function busyMessage(text) {
 }
 
 function renderModelsSection() {
-  const accounts = providers.length > 0;
   fillAccountOptions(modelsAccountSelect, null);
   const preferred = modelsState.accountId;
   const fallback = accountRouting?.default_account_id;
@@ -1071,19 +1082,14 @@ function renderModelsSection() {
       : fallback && providers.some((p) => p.id === fallback)
         ? fallback
         : providers[0]?.id || "";
-  modelsAccountSelect.disabled = !accounts || modelsState.loading;
-  modelsLoadButton.disabled = !accounts || modelsState.loading;
+  modelsAccountSelect.disabled = modelsState.loading;
+  modelsLoadButton.disabled = modelsState.loading;
   modelsLoadButton.setAttribute("aria-busy", String(modelsState.loading));
   modelsLoadButton.textContent = modelsState.loading ? t.modelsLoading : t.modelsLoad;
   const errorNode = byId("models-error");
   errorNode.textContent = messageText(modelsState.error);
   errorNode.hidden = !modelsState.error;
   const result = byId("models-result");
-  if (!accounts) {
-    modelsRenderKey = null;
-    result.replaceChildren(element("p", "muted", t.modelsNoAccounts));
-    return;
-  }
   if (modelsState.loading) {
     modelsRenderKey = null;
     result.replaceChildren(busyMessage(t.modelsLoading));
@@ -1274,6 +1280,13 @@ function renderSettingsAccount(session, view) {
   byId("settings-danger").className = "danger-zone" + (armed ? " armed" : "");
 }
 
+// Where adding an account lives right now: the heading button, or the empty
+// state's first method while the heading button is hidden.
+function addAccountControl() {
+  const heading = byId("add-provider");
+  return heading.hidden ? byId("empty-pat") : heading;
+}
+
 // End the session and return focus to the row's gear, or to a stable control
 // when that row is gone or about to go.
 function endSettings(focusTarget = null) {
@@ -1282,7 +1295,7 @@ function endSettings(focusTarget = null) {
   if (settingsDialog.open) settingsDialog.close();
   const gear = session && rowNodes.get(session.sourceId)?.gear;
   const target =
-    focusTarget || (gear && gear.isConnected !== false ? gear : byId("add-provider"));
+    focusTarget || (gear && gear.isConnected !== false ? gear : addAccountControl());
   target.focus?.();
 }
 
@@ -1301,7 +1314,7 @@ function syncSettings() {
     renderSettings();
     return;
   }
-  endSettings(byId("add-provider"));
+  endSettings(addAccountControl());
   showPageError(() => t.settingsGone);
 }
 
@@ -1409,7 +1422,7 @@ async function removeFromSettings() {
   }
   if (settings === session) {
     session.busy = null;
-    endSettings(byId("add-provider"));
+    endSettings(addAccountControl());
   }
   await refreshAccountUsage();
 }
@@ -1894,12 +1907,14 @@ async function copyField(field, button) {
 
 async function copyModelId(model, button) {
   const copied = await copyString(String(model?.id || ""));
-  button.textContent = copied ? t.copiedShort : t.copyIdFailed;
+  button.setAttribute("data-state", copied ? "copied" : "failed");
+  button.setAttribute("title", copied ? t.copiedShort : t.copyIdFailed);
   window.clearTimeout(copyTimers.get(button));
   copyTimers.set(
     button,
     window.setTimeout(() => {
-      button.textContent = t.copyId;
+      button.removeAttribute("data-state");
+      button.setAttribute("title", t.copyId);
     }, 1600),
   );
 }
@@ -1923,7 +1938,7 @@ function completeLogin() {
   node?.main.focus?.({ preventScroll: true });
 }
 
-function openLogin(sourceId = null) {
+function openLogin(sourceId = null, method = null) {
   // A session still in progress keeps its own target until it settles.
   if (!activeSessionId) {
     loginSourceId = sourceId;
@@ -1931,9 +1946,9 @@ function openLogin(sourceId = null) {
     login.savedId = null;
     loginNameInput.value = "";
     // A renewal starts with the method the account already uses; a new
-    // account starts on the shortest path.
+    // account starts on the method the caller chose, or the shortest path.
     const target = sourceId ? providers.find((p) => p.id === sourceId) : null;
-    login.method = target ? credentialMode(target) : "pat";
+    login.method = target ? credentialMode(target) : method || "pat";
   }
   renderLogin();
   if (!loginDialog.open) loginDialog.showModal();
@@ -1959,6 +1974,8 @@ const submitOnEnter = (event) => {
 loginNameInput.addEventListener("keydown", submitOnEnter);
 patInput.addEventListener("keydown", submitOnEnter);
 byId("add-provider").addEventListener("click", () => openLogin());
+byId("empty-pat").addEventListener("click", () => openLogin(null, "pat"));
+byId("empty-device").addEventListener("click", () => openLogin(null, "device"));
 modelsLoadButton.addEventListener("click", () => void loadModels());
 modelsAccountSelect.addEventListener("change", () => {
   modelsState = { ...modelsState, accountId: modelsAccountSelect.value || null };

@@ -1215,8 +1215,6 @@ resetHooks();
 
 assert.equal(ids.get("models-load").disabled, false);
 assert.equal(text("models-load"), "获取模型");
-assert.match(text("models-hint"), /Qoder Subscribe/);
-assert.match(text("models-hint"), /qoder\/qmodel_/);
 
 ids.get("models-account").value = "qoder-dev";
 await page.loadModels();
@@ -1237,17 +1235,17 @@ assert.match(modelRows[0].textContent, /默认/);
 assert.match(modelRows[1].textContent, /推理/);
 assert.doesNotMatch(modelRows[1].textContent, /默认/);
 
-const copyIdButton = modelRows[0].children[0].children[0].children[1];
-assert.equal(copyIdButton.textContent, "复制 ID");
+const copyIdButton = modelRows[0].children[0].children[0];
+assert.equal(copyIdButton.getAttribute("aria-label"), "复制 ID qoder/qmodel_a");
 await copyIdButton.handlers.click();
 await tick();
 assert.equal(copyCommands.at(-1), "qoder/qmodel_a");
-assert.equal(copyIdButton.textContent, "已复制");
+assert.equal(copyIdButton.getAttribute("data-state"), "copied");
 
 // An unrelated background refresh must not wipe the catalogue or its labels.
 await page.queryUsage();
 assert.equal(ids.get("models-result").children[0], table, "the catalogue table is preserved");
-assert.equal(copyIdButton.textContent, "已复制");
+assert.equal(copyIdButton.getAttribute("data-state"), "copied");
 
 hooks["models/list"] = (body) => {
   modelsBodies.push(body);
@@ -1266,16 +1264,23 @@ assert.equal(ids.get("models-error").hidden, true);
 assert.match(text("models-result"), /Qoder 未返回该账号可用的模型/);
 resetHooks();
 
-// With no accounts at all the catalogue and bindings say what to do first.
+// With no accounts at all the page is the empty state and its two methods.
 const savedAccounts = accounts.splice(0, accounts.length);
 routing = { default_account_id: "", models: [] };
 await page.queryUsage();
-assert.equal(ids.get("models-load").disabled, true);
-assert.match(text("models-result"), /请先添加 Qoder 账号/);
+assert.equal(shown("empty-state"), true);
+assert.equal(shown("add-provider"), false);
+assert.equal(shown("models-section"), false);
 assert.equal(shown("bindings-section"), false);
+await click(ids.get("empty-device"));
+assert.equal(ids.get("login-dialog").open, true);
+assert.equal(ids.get("method-device").getAttribute("aria-pressed"), "true");
+await page.closeLogin();
 accounts.push(...savedAccounts);
 routing = { default_account_id: "qoder-pat", models: [{ id: "qoder/qmodel_a", account_id: null }] };
 await page.queryUsage();
+assert.equal(shown("empty-state"), false);
+assert.equal(shown("add-provider"), true);
 
 // ---------- Locale handling ----------
 
@@ -1309,7 +1314,7 @@ for (const [locale, key, title] of [
   assert.equal(document.documentElement.lang, locale);
   assert.equal(document.title, localized.strings[key].title);
   assert.equal(text("title"), title);
-  assert.equal(text("models-hint"), localized.strings[key].modelsHint);
+  assert.equal(text("empty-title"), localized.strings[key].emptyTitle);
   assert.equal(text("pat-notice"), localized.strings[key].patNotice);
   assert.equal(ids.get("models-load").getAttribute("aria-busy"), "false");
   assert.equal(ids.get("usage").getAttribute("aria-label"), localized.strings[key].refresh);
@@ -1620,12 +1625,6 @@ for (const value of [
   "invalid",
 ])
   assert.ok(appSource.includes(`"${value}"`), `app.js handles the ${value} status`);
-
-// The catalogue explanation must name the provider source AstrBot shows.
-const providerType = read("src/runtime.py").match(/^PROVIDER_TYPE = "([^"]+)"/m)?.[1];
-assert.ok(providerType, "runtime.py defines PROVIDER_TYPE");
-for (const [key, dictionary] of Object.entries(page.strings))
-  assert.ok(dictionary.modelsHint.includes(providerType), `${key} names the ${providerType} source`);
 
 // The bridge global the dashboard actually injects.
 const viewBridgeWindow = {

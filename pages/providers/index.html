@@ -33,37 +33,38 @@
       <!-- Each account owns its independently expandable quota panel. -->
       <div id="providers" class="provider-list" aria-label="Qoder accounts"></div>
 
+      <!-- With no account yet the two sign-in methods are the whole page. -->
+      <section id="empty-state" class="empty-state" aria-labelledby="empty-title" hidden>
+        <img class="brand-mark brand-light empty-mark" src="./icons/qoder-color.svg" alt="" width="56" height="56">
+        <img class="brand-mark brand-dark empty-mark" src="./icons/qoder-color-dark.svg" alt="" width="56" height="56">
+        <h2 id="empty-title" class="empty-title">Add your first Qoder account</h2>
+        <div class="empty-actions">
+          <button id="empty-pat" class="button primary" type="button">Personal access token</button>
+          <button id="empty-device" class="button" type="button">Browser authorization</button>
+        </div>
+      </section>
+
       <!-- Per-model account bindings, from providers/list routing.models. -->
-      <section id="bindings-section" class="panel-card" aria-labelledby="bindings-title" hidden>
-        <div class="panel-copy">
-          <strong id="bindings-title" class="setting-title">Model account bindings</strong>
-          <p id="bindings-hint" class="setting-hint"></p>
+      <section id="bindings-section" class="section" aria-labelledby="bindings-title" hidden>
+        <div class="section-heading">
+          <h2 id="bindings-title" class="section-title">Model account bindings</h2>
         </div>
         <div id="bindings" class="binding-list"></div>
       </section>
 
       <!-- The Qoder catalogue, from models/list. -->
-      <section id="models-section" class="panel-card" aria-labelledby="models-title">
-        <div class="panel-copy">
-          <strong id="models-title" class="setting-title">Qoder models</strong>
-          <p id="models-hint" class="setting-hint"></p>
-        </div>
-        <div class="models-controls">
-          <label id="models-account-label" for="models-account">Account</label>
-          <select id="models-account" class="select-input"></select>
-          <button id="models-load" class="button" type="button">Load models</button>
+      <section id="models-section" class="section" aria-labelledby="models-title" hidden>
+        <div class="section-heading">
+          <h2 id="models-title" class="section-title">Qoder models</h2>
+          <div class="models-controls">
+            <label id="models-account-label" for="models-account">Account</label>
+            <select id="models-account" class="select-input"></select>
+            <button id="models-load" class="button" type="button">Load models</button>
+          </div>
         </div>
         <p id="models-error" class="error" role="alert" hidden></p>
         <div id="models-result" class="models-result" aria-live="polite"></div>
       </section>
-
-      <p class="footnote">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="4.5" y="11" width="15" height="10" rx="2" />
-          <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
-        </svg>
-        <span id="privacy"></span>
-      </p>
     </main>
 
     <dialog id="login-dialog" aria-labelledby="instructions-title">

@@ -359,19 +359,36 @@ summary:focus-visible {
   flex-shrink: 0;
 }
 
-.footnote {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 16px;
-  padding: 0 4px;
-  font-size: 12px;
-  color: var(--muted);
+/* ---------- Empty state ---------- */
+/* No account yet: the mark and the two sign-in methods are the whole page. */
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 56px 24px 48px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--surface-ring);
+  text-align: center;
 }
-.footnote svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
+.empty-mark {
+  width: 56px;
+  height: 56px;
+}
+.empty-title {
+  font-size: 16px;
+  font-weight: var(--medium);
+}
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.empty-actions .button {
+  min-width: 148px;
+  padding: 9px 18px;
 }
 
 /* ---------- Quiet dots ---------- */
@@ -809,37 +826,42 @@ dialog::backdrop {
 }
 
 /* ---------- Model bindings and catalogue ---------- */
-.panel-card {
-  display: grid;
-  gap: 12px;
-  margin-top: 12px;
-  padding: 14px 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--surface-ring);
+/* A section is a quiet label above a bordered list; its controls sit on the
+   label line, so nothing but content lives inside the list. */
+.section {
+  margin-top: 28px;
 }
-.panel-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 32px;
+  margin-bottom: 10px;
 }
-.setting-title {
+.section-title {
+  margin-right: auto;
   font-size: 14px;
   font-weight: var(--bold);
 }
-.setting-hint {
-  font-size: 12.5px;
-  color: var(--muted);
+.section > .error {
+  margin: 0 0 10px;
 }
 .binding-list {
-  display: grid;
-  gap: 8px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--surface-ring);
+  overflow: hidden;
 }
 .binding-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(140px, 220px);
   align-items: center;
   gap: 12px;
+  padding: 8px 12px 8px 16px;
+}
+.binding-row + .binding-row {
+  border-top: 1px solid var(--line);
 }
 .binding-id {
   min-width: 0;
@@ -848,21 +870,34 @@ dialog::backdrop {
   font-size: 12.5px;
   color: var(--secondary);
 }
+.binding-row .select-input {
+  height: 32px;
+}
 .models-controls {
-  display: grid;
-  grid-template-columns: auto minmax(0, 220px) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .models-controls label {
   font-size: 13px;
-  font-weight: var(--medium);
+  color: var(--secondary);
 }
 .models-controls .select-input {
+  width: auto;
+  min-width: 150px;
+  max-width: 220px;
   height: 32px;
 }
 .models-result {
+  container-type: inline-size;
   min-width: 0;
+}
+.models-result:has(.models-table) {
+  padding: 4px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--surface-ring);
 }
 .models-result > .muted {
   display: flex;
@@ -877,7 +912,7 @@ dialog::backdrop {
   font-size: 13px;
 }
 .models-table th {
-  padding: 0 8px 6px 0;
+  padding: 8px 8px 6px 0;
   text-align: start;
   font-size: 12px;
   font-weight: var(--medium);
@@ -893,17 +928,56 @@ dialog::backdrop {
 .models-table th:last-child {
   padding-right: 0;
 }
+/* The name column takes the slack, so price and limits stay side by side. */
+.models-table th:nth-child(2),
+.models-table td:nth-child(2) {
+  width: 100%;
+}
+.models-table td:nth-child(3) {
+  white-space: nowrap;
+}
+/* The model ID is the copy control: a chip whose icon answers the click. */
 .model-id {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--muted-surface);
+  color: var(--text);
+  text-align: start;
+  transition: background 120ms var(--snap);
+}
+.model-id:hover {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
 }
 .model-id code {
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--mono);
   font-size: 12px;
+  white-space: nowrap;
+}
+.model-id svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.model-id .icon-copied {
+  display: none;
+}
+.model-id[data-state="copied"] .icon-copy {
+  display: none;
+}
+.model-id[data-state="copied"] .icon-copied {
+  display: block;
+  color: var(--ok-text);
+}
+.model-id[data-state="failed"] .icon-copy {
+  color: var(--bad-text);
 }
 .model-tags {
   display: flex;
@@ -915,6 +989,46 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--secondary);
+}
+/* Narrow catalogue: one model per block, ID first, then name and price. */
+@container (max-width: 620px) {
+  .models-table thead {
+    display: none;
+  }
+  .models-table,
+  .models-table tbody {
+    display: block;
+  }
+  .models-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 10px 0;
+  }
+  .models-table tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .models-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .models-table td:nth-child(1),
+  .models-table td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  .model-id code {
+    white-space: normal;
+  }
+  .models-table td:nth-child(3) {
+    text-align: end;
+  }
+  /* Without the header row the token counts need their own label. */
+  .models-table td:nth-child(4)::before {
+    content: attr(data-label);
+    margin-right: 8px;
+    color: var(--muted);
+  }
 }
 
 /* ---------- Switch and segmented choice ---------- */
@@ -1438,10 +1552,21 @@ dialog::backdrop {
     gap: 4px;
   }
   .models-controls {
-    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
   }
-  .models-table th,
-  .models-table td {
-    padding-right: 6px;
+  .models-controls .select-input {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+  .section {
+    margin-top: 24px;
+  }
+  .empty-state {
+    padding: 40px 16px 36px;
+  }
+  .empty-actions {
+    flex-direction: column;
+    width: 100%;
   }
 }
