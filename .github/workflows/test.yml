@@ -53,10 +53,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pushes and pull requests test the declared minimum and the newest
-        # release verified locally; the weekly run tests whatever AstrBot
-        # released last.
-        astrbot: ${{ fromJSON(github.event_name == 'schedule' && '["latest"]' || '["v4.27.1", "v4.30.3"]') }}
+        # Pushes and pull requests test the supported release; the weekly run
+        # tests whatever AstrBot released last.
+        astrbot: ${{ fromJSON(github.event_name == 'schedule' && '["latest"]' || '["v4.30.3"]') }}
     name: integration (AstrBot ${{ matrix.astrbot }})
     steps:
       - name: Checkout plugin

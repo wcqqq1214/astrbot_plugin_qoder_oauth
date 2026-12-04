@@ -54,7 +54,7 @@ Before registering metadata or WebUI routes, startup validates the `CONFIG_METAD
 
 ### Continuous integration
 
-Pull requests and pushes to `main` run lint, the framework-free unit tests, mypy, the version reference check and the Plugin View tests, then the integration suite against the declared minimum and newest verified AstrBot releases (`.github/workflows/test.yml`; update the newest version there when a newer AstrBot release passes).
+Pull requests and pushes to `main` run lint, the framework-free unit tests, mypy, the version reference check and the Plugin View tests, then the integration suite against the supported AstrBot release (`.github/workflows/test.yml`; keep that matrix entry in step with `astrbot_version` in `metadata.yaml`).
 
 - A weekly schedule tests AstrBot `latest` (also runnable manually) to catch upstream changes the plugin relies on.
 - Dependabot checks pinned GitHub Actions and `uv` dev dependencies weekly.

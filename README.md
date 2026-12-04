@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/version-0.1.0-2ADB5C?style=flat-square" alt="Version 0.1.0"></a>
   <a href="https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/wcqqq1214/astrbot_plugin_qoder_oauth/test.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests" alt="Tests"></a>
-  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/AstrBot-%E2%89%A54.27.1-0EA5E9?style=flat-square" alt="AstrBot ≥ 4.27.1"></a>
+  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/AstrBot-%E2%89%A54.30.3-0EA5E9?style=flat-square" alt="AstrBot ≥ 4.30.3"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-%E2%89%A53.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python ≥ 3.12"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-64748B?style=flat-square" alt="License: AGPL-3.0"></a>
 </p>
@@ -37,7 +37,7 @@
 
 ---
 
-使用 Qoder 国际站（qoder.com）订阅内置的额度，不消耗 API 余额。需要 **AstrBot 4.27.1+**、Python 3.12+ 和一个 Qoder 订阅账号。仅支持 Qoder 国际站，不支持 Qoder CN、Qoder Teams 与千问办公；仅支持文本对话，不支持图片与音频输入。
+使用 Qoder 国际站（qoder.com）订阅内置的额度，不消耗 API 余额。需要 **AstrBot 4.30.3+**、Python 3.12+ 和一个 Qoder 订阅账号。仅支持 Qoder 国际站，不支持 Qoder CN、Qoder Teams 与千问办公；仅支持文本对话，不支持图片与音频输入。
 
 > [!WARNING]
 > 本插件通过 Qoder 官方客户端的私有接口使用订阅额度，并非 Qoder 官方公开的 API。这样使用可能违反 Qoder 的服务条款，并可能导致账号被限制或封禁。请先阅读[风险提示](#风险提示)并自行评估。

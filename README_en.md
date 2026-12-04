@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/version-0.1.0-2ADB5C?style=flat-square" alt="Version 0.1.0"></a>
   <a href="https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/wcqqq1214/astrbot_plugin_qoder_oauth/test.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests" alt="Tests"></a>
-  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/AstrBot-%E2%89%A54.27.1-0EA5E9?style=flat-square" alt="AstrBot ≥ 4.27.1"></a>
+  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/AstrBot-%E2%89%A54.30.3-0EA5E9?style=flat-square" alt="AstrBot ≥ 4.30.3"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-%E2%89%A53.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python ≥ 3.12"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-64748B?style=flat-square" alt="License: AGPL-3.0"></a>
 </p>
@@ -37,7 +37,7 @@
 
 ---
 
-Uses the quota included with a Qoder international-site (qoder.com) subscription rather than an API balance. Requires **AstrBot 4.27.1+**, Python 3.12+ and a Qoder subscription account. Only the international site is supported: Qoder CN, Qoder Teams and QwenWork are not. Text chat only; image and audio input are not supported.
+Uses the quota included with a Qoder international-site (qoder.com) subscription rather than an API balance. Requires **AstrBot 4.30.3+**, Python 3.12+ and a Qoder subscription account. Only the international site is supported: Qoder CN, Qoder Teams and QwenWork are not. Text chat only; image and audio input are not supported.
 
 > [!WARNING]
 > This plugin uses the private endpoints of Qoder's own client to spend subscription quota. It is not an official Qoder API. Doing so may violate Qoder's Terms of Service and may get your account restricted or banned. Read the [risk notice](#risk-notice) and decide for yourself.

@@ -11,4 +11,4 @@ tags:
   - provider
   - qoder
   - oauth
-astrbot_version: ">=4.27.1"
+astrbot_version: ">=4.30.3"
