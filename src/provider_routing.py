@@ -24,6 +24,10 @@ class RoutingBudgetError(CredentialError):
     """The shared inference attempt budget is exhausted."""
 
 
+class SourceAttemptLimitError(CredentialError):
+    """One account used its share of this request's attempts and stays usable."""
+
+
 @dataclass
 class RequestBudget:
     remaining: int

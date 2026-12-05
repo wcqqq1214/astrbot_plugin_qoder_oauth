@@ -53,6 +53,7 @@ from .provider_routing import (
     RequestBudget,
     RoutingBudgetError,
     RoutingExhaustedError,
+    SourceAttemptLimitError,
 )
 from .qoder import protocol
 from .qoder.constants import DEFAULT_MODEL_KEY, PROVIDER_KEY
@@ -111,6 +112,8 @@ def _localize_provider_error(
             return messages.format_cooldown(exc.cooldown_until, lang=lang)
         if isinstance(exc, ReauthenticationRequiredError):
             return messages.text("provider.reauth_required", lang=lang)
+        if isinstance(exc, SourceAttemptLimitError):
+            return messages.text("provider.attempt_limit", lang=lang)
         if isinstance(exc, CredentialSchemaError):
             return messages.text("usage.unsupported", lang=lang)
         if isinstance(exc, CredentialRefreshError):
@@ -560,18 +563,20 @@ class ProviderQoder(Provider):
                 ):
                     retry_after_credential_error = False
                     coordinator.providers.ensure_enabled(source_id)
-                    if budget is not None and budget.remaining <= 0:
-                        raise RoutingBudgetError() from None
+                    # Refresh even when this request has no attempt left, so the
+                    # next one starts with credentials Qoder accepts.
                     await coordinator.get_snapshot(
                         source_id,
                         force_refresh=True,
                         check_cooldown=False,
                     )
+                    if budget is not None and budget.remaining <= 0:
+                        raise RoutingBudgetError() from None
                     if attempts >= max_attempts:
-                        # AstrBot counts the first request in this setting, so
-                        # the refreshed credentials are kept for the next turn
-                        # but this one gets no second chat request.
-                        raise
+                        # AstrBot counts the first request in this setting. The
+                        # account is ready again, it just gets no further chat
+                        # request from this one.
+                        raise SourceAttemptLimitError() from None
                     continue
                 if kind == "credential" and not emitted_chunk:
                     coordinator.mark_reauthentication(snapshot)
@@ -672,6 +677,11 @@ class ProviderQoder(Provider):
                     except RoutingBudgetError:
                         failures.append((source_id, "attempt_limit"))
                         raise RoutingExhaustedError(failures, "attempt_limit") from None
+                    except SourceAttemptLimitError:
+                        # This account's credentials are fresh again; it has used
+                        # its share of the request's attempts, so the next one
+                        # gets the remaining budget.
+                        failures.append((source_id, "attempt_limit"))
                     except Exception as exc:
                         if emitted:
                             raise

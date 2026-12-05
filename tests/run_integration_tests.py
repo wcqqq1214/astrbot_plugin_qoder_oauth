@@ -50,8 +50,12 @@ from astrbot_plugin_qoder_oauth.src.credential_store import (
     ReauthenticationRequiredError,
     is_sealed,
 )
+from astrbot_plugin_qoder_oauth.src.provider_routing import (
+    RoutingExhaustedError,
+    SourceAttemptLimitError,
+)
 from astrbot_plugin_qoder_oauth.src.qoder import codec, protocol
-from astrbot_plugin_qoder_oauth.src.qoder.errors import QoderAuthError, QoderPlanError
+from astrbot_plugin_qoder_oauth.src.qoder.errors import QoderPlanError
 
 PT = runtime.PROVIDER_TYPE
 MODEL_ID = "qoder/qfmodel"
@@ -671,16 +675,16 @@ class ErrorTest(PluginTestCase):
         self.assertTrue(is_sealed(stored))
         self.assertNotIn("jt-2", stored)
 
-    async def test_a_401_with_one_attempt_refreshes_without_a_second_request(
-        self,
-    ) -> None:
+    async def test_a_401_with_one_attempt_refreshes_and_asks_for_a_retry(self) -> None:
         self.qoder.chat_status = {"u-1": 401}
         instance = self.make_provider()
-        with self.assertRaises(QoderAuthError):
+        with self.assertRaises(SourceAttemptLimitError) as caught:
             await self.stream(instance, prompt="hi", request_max_retries=1)
+        self.assertEqual(str(caught.exception), messages.text("provider.attempt_limit"))
         self.assertEqual(self.qoder.chat_calls, 1)
         self.assertEqual(self.qoder.paths().count("/api/v1/jobToken/refresh"), 1)
         self.assertEqual(self.coordinator.read_snapshot("acc-1").job_token, "jt-2")
+        self.assertEqual(self.coordinator.status("acc-1").state, "ready")
 
     async def test_a_401_that_cannot_be_refreshed_asks_for_a_sign_in(self) -> None:
         self.qoder.chat_status = {"u-1": 401}
@@ -756,6 +760,38 @@ class RoutingTest(PluginTestCase):
         with self.assertRaises(CredentialCooldownError):
             await self.stream(instance, prompt="hi")
         self.assertEqual(self.qoder.chat_calls, 1)
+
+    async def test_a_refreshed_account_hands_over_to_the_next_one(self) -> None:
+        # The first account answers 503 and then 401. Its credentials are
+        # refreshed, but it has used its share of the attempts, so the second
+        # account gets the request.
+        self.qoder.chat_status = {"u-1": 503}
+        instance = self.make_provider()
+
+        async def refuse_with_401_after_the_first() -> None:
+            while self.qoder.chat_calls == 0:
+                await asyncio.sleep(0)
+            self.qoder.chat_status["u-1"] = 401
+
+        responses, _ = await asyncio.gather(
+            self.stream(instance, prompt="hi"), refuse_with_401_after_the_first()
+        )
+        self.assertEqual(self.chain_text(responses[-1]), "Hello")
+        self.assertEqual(self.qoder.chat_calls, 3)
+        self.assertEqual(self.qoder.paths().count("/api/v1/jobToken/refresh"), 1)
+        self.assertEqual(self.coordinator.read_snapshot("acc-1").job_token, "jt-2")
+        self.assertEqual(self.coordinator.status("acc-1").state, "ready")
+
+    async def test_a_spent_budget_still_refreshes_the_credentials(self) -> None:
+        self.qoder.chat_status = {"u-1": 401}
+        instance = self.make_provider()
+        with self.assertRaises(RoutingExhaustedError) as caught:
+            await self.stream(instance, prompt="hi", request_max_retries=1)
+        self.assertEqual(caught.exception.reason, "attempt_limit")
+        self.assertEqual(self.qoder.chat_calls, 1)
+        self.assertEqual(self.qoder.paths().count("/api/v1/jobToken/refresh"), 1)
+        self.assertEqual(self.coordinator.read_snapshot("acc-1").job_token, "jt-2")
+        self.assertEqual(self.coordinator.status("acc-1").state, "ready")
 
 
 class UsageTest(PluginTestCase):
