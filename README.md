@@ -93,7 +93,7 @@
 
 所有账号均在 **Plugin Views → providers** 页面管理：
 
-![Qoder 账号与额度管理页面](docs/images/providers.jpg)
+![Qoder 账号与额度管理页面](https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/blob/main/docs/images/providers.jpg?raw=true)
 
 - **查看额度**：点击账号行展开额度窗口，页面可见时每 30 秒自动刷新；窗口内会显示该账号最近一次请求消耗的 credits 及优惠前价格。
 - **编辑与停用**：点击右侧齿轮可修改名称、切换路由、重新登录或移除账号；右侧开关用于启用或停用账号。
