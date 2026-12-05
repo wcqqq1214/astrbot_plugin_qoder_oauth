@@ -31,6 +31,9 @@ _POOLS: tuple[tuple[str, str, str], ...] = (
     ("orgResourcePackage", "org_resource_package", "Shared credits"),
 )
 
+#: The Chinese name for a pool Qoder's envelope leaves unnamed.
+_ZH_NAMES = {"Add-on credits": "加购积分"}
+
 # Qoder names a plan by its internal tier; the account page shows the tier.
 _PLAN_NAMES = {
     "personal_standard": "Free",
@@ -149,7 +152,8 @@ def _pool(
         # A granted package is bonus credits: it ends when its own grant
         # expires and never resets.
         expires_at_ms=_when_said(entry.get("expiresAt")) if granted else 0,
-        titles=_titles(entry),
+        titles=_titles(entry)
+        or ({"zh-CN": _ZH_NAMES[fallback_name]} if fallback_name in _ZH_NAMES else {}),
     )
 
 

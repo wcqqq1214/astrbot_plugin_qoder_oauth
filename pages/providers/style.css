@@ -522,6 +522,10 @@ summary:focus-visible {
 .quota-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  /* Rows in one line are as tall as the tallest, so keep this row's own
+     lines at the top instead of letting the extra height spread between
+     them: the bars of both pools then sit on the same line. */
+  align-content: start;
   align-items: baseline;
   gap: 6px 12px;
   font-size: 13px;
@@ -608,7 +612,9 @@ summary:focus-visible {
 
 /* ---------- Model catalogue ---------- */
 /* One row per model: what it is, what a request costs, what it can do. */
+/* The catalogue is intentionally not shown on this page. */
 .catalogue {
+  display: none;
   margin-top: 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
