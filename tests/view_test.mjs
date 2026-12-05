@@ -190,10 +190,7 @@ const accounts = [
     account_revision: "dev-1",
   },
 ];
-let routing = {
-  default_account_id: "qoder-pat",
-  models: [{ id: "qoder/qmodel_a", account_id: "qoder-dev" }],
-};
+let routing = { default_account_id: "qoder-pat" };
 const usageFor = {
   "qoder-pat": () => ({
     status: "success",
@@ -257,12 +254,7 @@ const defaults = {
   },
   "routing/update": (body) => {
     routingBodies.push(body);
-    if ("model_id" in body) {
-      const model = routing.models.find((entry) => entry.id === body.model_id);
-      if (model) model.account_id = body.account_id;
-    } else {
-      routing.default_account_id = body.account_id;
-    }
+    routing.default_account_id = body.account_id;
     return { status: "success", routing: structuredClone(routing) };
   },
   "account/usage": (body) => {
@@ -388,8 +380,8 @@ const source =
 const EXPORTS = `{
   queryUsage, loadProviders, queryProvider, selectProvider, openProvider,
   startPatLogin, startDeviceLogin, submitLogin, cancelLogin, closeLogin, poll, openLogin,
-  openSettings, updateBinding,
-  rowNodes, bindingNodes, strings, resolveLanguage, formatAbsolute, formatRelative,
+  openSettings,
+  rowNodes, strings, resolveLanguage, formatAbsolute, formatRelative,
   get login() { return login; },
   get providers() { return providers; },
   get accountRouting() { return accountRouting; },
@@ -1146,56 +1138,18 @@ hideDevice = false;
 resetHooks();
 await page.queryUsage();
 
-// ---------- Per-model account bindings ----------
-
-assert.equal(shown("bindings-section"), true);
-assert.match(text("bindings-title"), /模型账号绑定/);
-const binding = page.bindingNodes.get("qoder/qmodel_a");
-assert.equal(binding.id.textContent, "qoder/qmodel_a");
-assert.equal(binding.select.value, "qoder-dev");
-assert.equal(binding.select.children.length, accounts.length + 1, "one blank option plus every account");
-
-binding.select.value = "qoder-pat";
-binding.select.handlers.change();
-await tick();
-await tick();
-assert.deepEqual({ ...routingBodies.at(-1) }, { account_id: "qoder-pat", model_id: "qoder/qmodel_a" });
-assert.equal(binding.select.value, "qoder-pat");
-
-binding.select.value = "";
-binding.select.handlers.change();
-await tick();
-await tick();
-assert.deepEqual({ ...routingBodies.at(-1) }, { account_id: null, model_id: "qoder/qmodel_a" });
-assert.equal(binding.select.value, "", "an unbound model uses the default account");
-
-// A rejected binding translates the code and reloads the server state.
-hooks["routing/update"] = () => {
-  throw new Error("model_not_found");
-};
-const listsBeforeBinding = listCalls();
-binding.select.value = "qoder-dev";
-binding.select.handlers.change();
-await tick();
-await tick();
-assert.match(text("save-error"), /绑定「qoder\/qmodel_a」失败.*该模型不存在/);
-assert.equal(listCalls(), listsBeforeBinding + 1);
-assert.equal(binding.select.value, "", "an ambiguous outcome snaps back to the server state");
-resetHooks();
-
 // With no accounts at all the page is the empty state and its two methods.
 const savedAccounts = accounts.splice(0, accounts.length);
-routing = { default_account_id: "", models: [] };
+routing = { default_account_id: "" };
 await page.queryUsage();
 assert.equal(shown("empty-state"), true);
 assert.equal(shown("add-provider"), false);
-assert.equal(shown("bindings-section"), false);
 await click(ids.get("empty-device"));
 assert.equal(ids.get("login-dialog").open, true);
 assert.equal(ids.get("method-device").getAttribute("aria-checked"), "true");
 await page.closeLogin();
 accounts.push(...savedAccounts);
-routing = { default_account_id: "qoder-pat", models: [{ id: "qoder/qmodel_a", account_id: null }] };
+routing = { default_account_id: "qoder-pat" };
 await page.queryUsage();
 assert.equal(shown("empty-state"), false);
 assert.equal(shown("add-provider"), true);
@@ -1556,6 +1510,6 @@ assert.equal(viewBridgePage.rowNodes.size, accounts.length);
 
 console.log(
   "View regressions passed: account list and quota pools, PAT and device sign-in, " +
-    "settings dialog drafts, default account, per-model bindings, " +
+    "settings dialog drafts, default account, " +
     "locales, independent panels, translation completeness and backend code coverage.",
 );

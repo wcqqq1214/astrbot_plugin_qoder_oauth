@@ -159,9 +159,6 @@ export const strings = {
     sessionExpired: "Sign-in session expired",
     sessionExpiredDetail:
       "If you already approved, check the account list; otherwise sign in again.",
-    bindingsTitle: "Model account bindings",
-    bindingsUnbound: "Default account",
-    bindingFailed: (model, message) => `Could not bind ${model}: ${message}`,
   },
   zh: {
     // Stable error codes reported by the plugin's WebUI API.
@@ -318,9 +315,6 @@ export const strings = {
     expired: "授权请求已过期",
     sessionExpired: "登录会话已失效",
     sessionExpiredDetail: "若已完成授权，请查看账号列表；否则请重新登录。",
-    bindingsTitle: "模型账号绑定",
-    bindingsUnbound: "默认账号",
-    bindingFailed: (model, message) => `绑定「${model}」失败：${message}`,
   },
   ru: {
     // Stable error codes reported by the plugin's WebUI API.
@@ -476,9 +470,6 @@ export const strings = {
     expired: "Запрос авторизации истёк",
     sessionExpired: "Сеанс входа истёк",
     sessionExpiredDetail: "Если вы уже подтвердили вход, проверьте список аккаунтов; иначе войдите снова.",
-    bindingsTitle: "Привязка моделей к аккаунтам",
-    bindingsUnbound: "Аккаунт по умолчанию",
-    bindingFailed: (model, message) => `Не удалось привязать «${model}»: ${message}`,
   },
   ja: {
     // Stable error codes reported by the plugin's WebUI API.
@@ -634,8 +625,5 @@ export const strings = {
     expired: "認証リクエストの有効期限が切れました",
     sessionExpired: "ログインセッションの有効期限が切れました",
     sessionExpiredDetail: "承認済みの場合はアカウント一覧を確認してください。未承認の場合は再ログインしてください。",
-    bindingsTitle: "モデルのアカウント割り当て",
-    bindingsUnbound: "既定のアカウント",
-    bindingFailed: (model, message) => `「${model}」を割り当てできませんでした：${message}`,
   },
 };

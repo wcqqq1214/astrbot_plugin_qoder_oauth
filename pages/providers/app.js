@@ -53,8 +53,6 @@ const gearIcon =
 // Rows persist across refreshes and are updated in place, so focus inside a
 // row and the expanded quota panel survive the 30-second refresh.
 const rowNodes = new Map();
-const bindingNodes = new Map();
-const optionSignatures = new WeakMap();
 const maxConsecutivePollFailures = 5;
 // The backend polls Qoder's device endpoint every two seconds; see
 // src/qoder/constants.py::DEVICE_POLL_INTERVAL_SECONDS.
@@ -138,8 +136,6 @@ const editableFields = ["name", "enabled", "routing_mode"];
 let settings = null;
 let accountRouting = null;
 let defaultAccountBusy = false;
-// Per-model bindings.
-let bindingsBusy = null;
 const methodSegments = segmentedControl("login-methods", () => login.method, setLoginMethod);
 const routingSegments = segmentedControl(
   "settings-routing",
@@ -181,7 +177,6 @@ function applyLocale(locale) {
     "pat-notice": t.patNotice,
     "device-hint": t.deviceHint,
     "copy-url": t.copyUrl,
-    "bindings-title": t.bindingsTitle,
   }))
     byId(id).textContent = value;
   closeButton.setAttribute("aria-label", t.close);
@@ -730,7 +725,6 @@ function renderProviders() {
   providerList.hidden = empty;
   byId("empty-state").hidden = !empty;
   byId("add-provider").hidden = empty;
-  renderBindings();
   // The login result card reads the saved provider from this list.
   if (login.phase === "success") renderLogin();
   syncSettings();
@@ -989,108 +983,6 @@ async function toggleEnabled(sourceId) {
   const provider = providers.find((p) => p.id === sourceId);
   if (!provider || isSaving(sourceId)) return;
   await saveProvider(sourceId, { enabled: !isEnabled(effective(provider)) });
-}
-
-// ---------- Model bindings and catalogue ----------
-
-// Rebuild a select's options only when they change, so an open dropdown and
-// the focus inside it survive a background refresh.
-function fillAccountOptions(select, blankLabel) {
-  const entries = providers.map((provider) => [provider.id, providerName(provider)]);
-  const signature = JSON.stringify([blankLabel, entries]);
-  if (optionSignatures.get(select) === signature) return;
-  optionSignatures.set(select, signature);
-  const options = [];
-  if (blankLabel !== null) {
-    const blank = element("option", "", blankLabel);
-    blank.value = "";
-    options.push(blank);
-  }
-  for (const [id, name] of entries) {
-    const option = element("option", "", name);
-    option.value = id;
-    options.push(option);
-  }
-  select.replaceChildren(...options);
-}
-
-function bindingRow(modelId) {
-  let node = bindingNodes.get(modelId);
-  if (node) return node;
-  const row = element("div", "binding-row");
-  const id = element("span", "binding-id");
-  const select = element("select", "select-input");
-  select.addEventListener("change", () => void updateBinding(modelId, select.value || null));
-  row.append(id, select);
-  node = { row, id, select };
-  bindingNodes.set(modelId, node);
-  return node;
-}
-
-function routingModels() {
-  return Array.isArray(accountRouting?.models)
-    ? accountRouting.models.filter((model) => model && typeof model.id === "string")
-    : [];
-}
-
-function renderBindings() {
-  const models = routingModels();
-  byId("bindings-section").hidden = !models.length || !providers.length;
-  const order = [];
-  for (const model of models) {
-    const node = bindingRow(model.id);
-    fillAccountOptions(node.select, t.bindingsUnbound);
-    node.id.textContent = model.id;
-    node.select.value = providers.some((p) => p.id === model.account_id)
-      ? model.account_id
-      : "";
-    const busy = bindingsBusy === model.id;
-    node.select.disabled = busy || !providers.length;
-    node.select.setAttribute("aria-busy", String(busy));
-    node.select.setAttribute("aria-label", `${model.id} ${t.accountLabel}`);
-    order.push(node.row);
-  }
-  for (const id of [...bindingNodes.keys()])
-    if (!models.some((model) => model.id === id)) bindingNodes.delete(id);
-  const container = byId("bindings");
-  const current = [...container.children];
-  if (
-    current.length !== order.length ||
-    current.some((child, index) => child !== order[index])
-  )
-    container.replaceChildren(...order);
-}
-
-async function updateBinding(modelId, accountId) {
-  if (bindingsBusy) {
-    renderBindings();
-    return;
-  }
-  bindingsBusy = modelId;
-  showSaveError("");
-  renderBindings();
-  let reconcile = false;
-  try {
-    const result = await bridge.apiPost("routing/update", {
-      account_id: accountId,
-      model_id: modelId,
-    });
-    if (result?.status === "success" && result.routing) {
-      accountRouting = result.routing;
-    } else {
-      reconcile = true;
-      showSaveError(() => t.saveUnknown);
-    }
-  } catch (reason) {
-    reconcile = true;
-    showSaveError(() =>
-      t.bindingFailed(modelId, messageText(reason?.message) || t.saveUnknown),
-    );
-  } finally {
-    bindingsBusy = null;
-    renderBindings();
-  }
-  if (reconcile) await reloadProviders();
 }
 
 // ---------- Settings dialog ----------

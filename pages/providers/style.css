@@ -1042,44 +1042,6 @@ dialog::backdrop {
   box-shadow: var(--focus-shadow); /* taste-skill-ignore: focus ring. */
 }
 
-/* ---------- Model bindings ---------- */
-/* A section is a quiet label above a bordered list; its controls sit on the
-   label line, so nothing but content lives inside the list. */
-.section {
-  margin-top: 28px;
-}
-.section-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  min-height: 32px;
-  margin-bottom: 12px;
-}
-.section-title {
-  margin-right: auto;
-  font-size: 14px;
-  font-weight: var(--medium);
-}
-.section > .error {
-  margin: 0 0 10px;
-}
-.binding-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(140px, 220px);
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-}
-.binding-row + .binding-row {
-  border-top: 1px solid var(--line);
-}
-.binding-id {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--mono);
-  font-size: 13px;
-}
 /* ---------- Settings dialog ---------- */
 /* Header and actions stay put; only the body scrolls on short screens. */
 .settings-dialog {
@@ -1317,13 +1279,6 @@ dialog::backdrop {
   }
   .danger-actions {
     margin-left: auto;
-  }
-  .binding-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-  .section {
-    margin-top: 24px;
   }
   .empty-state {
     padding: 20px 16px;

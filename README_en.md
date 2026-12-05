@@ -75,7 +75,7 @@ Manage all accounts under **Plugin Views → providers**:
 
 - **Check quotas**: Click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible.
 - **Edit or disable**: Click the gear icon to rename an account, change routing, sign in again or remove it. Use the toggle on the right to enable or disable an account.
-- **Default account & model bindings**: With multiple accounts, use the gear menu to **Set as default**. **Model account bindings** at the bottom of the page pins a single model to an account, as does the model's **bound account** field.
+- **Default account & model bindings**: With multiple accounts, use the gear menu to **Set as default**. A single model is pinned to an account in the model's **bound account** field.
 - **Automatic fallback**: Switch routing to **Automatic fallback** to try other enabled accounts in list order when the current account hits a quota limit, login expiry, or transient network error. Once a reply starts streaming, it will not switch mid-turn.
 
 Quota can also be queried with the `/qoder_usage` command; see [Commands](#commands).
