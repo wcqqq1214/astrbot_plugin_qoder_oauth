@@ -885,6 +885,25 @@ class LoginTest(PluginTestCase):
             self.assertEqual(cancelled["status"], "cancelled")
             await asyncio.gather(session.task, return_exceptions=True)
 
+    async def test_reauthorizing_an_account_keeps_its_machine_id(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        from astrbot_plugin_qoder_oauth.src import web_api
+
+        source_id, _ = await login.sign_in_with_pat("pt-test")
+        machine_id = self.coordinator.read_snapshot(source_id).machine_id
+        request = SimpleNamespace(
+            username="admin", json=AsyncMock(return_value={"source_id": source_id})
+        )
+        with patch.object(web_api, "request", request):
+            started = json.loads((await web_api._handle_device_start()).body)
+        session = login.owned_session(started["session_id"], "admin")
+        assert session is not None and session.authorization is not None
+        self.assertEqual(session.authorization.machine_id, machine_id)
+        self.assertIn(f"machine_id={machine_id}", started["authorize_url"])
+        await asyncio.gather(session.task, return_exceptions=True)
+
     async def test_a_device_login_for_another_account_is_refused(self) -> None:
         from astrbot_plugin_qoder_oauth.src.qoder import auth
 

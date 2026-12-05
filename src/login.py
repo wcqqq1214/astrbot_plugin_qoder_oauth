@@ -249,6 +249,18 @@ async def _persist_login_credentials(
         return source_id, coordinator.source(source_id)["name"]
 
 
+def account_machine_id(source_id: str | None) -> str:
+    """The machine identity an account already signs in with, else a new one."""
+    if source_id:
+        try:
+            stored = runtime.get_coordinator().read_snapshot(source_id).machine_id
+        except CredentialError:
+            stored = ""
+        if stored:
+            return stored
+    return auth.new_machine_id()
+
+
 async def sign_in_with_pat(
     pat: str,
     *,
@@ -260,18 +272,8 @@ async def sign_in_with_pat(
     Signing in again with an account that is already stored refreshes that
     account in place instead of adding a duplicate.
     """
-    machine_id = auth.new_machine_id()
-    if source_id:
-        # A machine identity is fixed for the life of an account.
-        try:
-            machine_id = (
-                runtime.get_coordinator().read_snapshot(source_id).machine_id
-                or machine_id
-            )
-        except CredentialError:
-            pass
     creds = await qoder_client.sign_in_with_pat(
-        pat, _proxy_for(source_id) or None, machine_id=machine_id
+        pat, _proxy_for(source_id) or None, machine_id=account_machine_id(source_id)
     )
     return await _persist_login_credentials(
         creds, source_id=source_id, name=name, creating=not source_id

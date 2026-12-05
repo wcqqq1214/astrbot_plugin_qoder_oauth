@@ -171,7 +171,11 @@ async def _handle_device_start() -> Any:
             creating=creating,
         ),
     )
-    authorization = auth.authorization_url()
+    # A machine identity is fixed for the life of an account, so re-authorizing
+    # one asks Qoder for the identity it already stores.
+    authorization = auth.authorization_url(
+        machine_id=login.account_machine_id(None if creating else source_id)
+    )
     if (
         login.begin_session(session_id, authorization=authorization, proxy=proxy)
         is None
