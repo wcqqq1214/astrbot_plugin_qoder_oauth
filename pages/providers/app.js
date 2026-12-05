@@ -741,8 +741,10 @@ function renderProviders() {
   )
     providerList.replaceChildren(...order);
   // With no account the empty state carries the actions, so the heading's
-  // own add button and the catalogue step aside.
+  // own add button and the catalogue step aside, and the empty list frame
+  // leaves no stray border above the empty state.
   const empty = !providers.length;
+  providerList.hidden = empty;
   byId("empty-state").hidden = !empty;
   byId("add-provider").hidden = empty;
   byId("models-section").hidden = empty;
