@@ -86,7 +86,7 @@ The table lists what Qoder's model catalogue declares (read on 2026-12-05); the 
 | --- | --- |
 | Image input | Every model; images are sent as `image_url` content blocks. |
 | Tool calls | Every model, through Qoder's native tool calling. |
-| Reasoning | Every model except `Fast`, `Efficient`, `Kimi-K3.1-Pro` and `Kimi-K2.8-Preview`, which offer no thinking efforts. |
+| Reasoning | Every model except `Fast` and `Efficient`, which offer no thinking efforts. |
 | Context window | 200K by default, raised to 400K or 1M when a request does not fit; `Efficient` is fixed at 200K. |
 
 ## Accounts and quotas
