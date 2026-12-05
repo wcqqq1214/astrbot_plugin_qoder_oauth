@@ -219,6 +219,7 @@ class FakeQoder:
         self.usage_envelope = USAGE_ENVELOPE
         self.catalogue_status = 200
         self.catalogue = CATALOGUE
+        self.catalogue_login_expired = False
         self.requests: list[dict[str, Any]] = []
         self.chat_calls = 0
 
@@ -282,6 +283,13 @@ class FakeQoder:
         if path == "/algo/api/v2/model/list":
             if self.catalogue_status != 200:
                 return httpx.Response(self.catalogue_status, json={"message": "no"})
+            if (
+                self.catalogue_login_expired
+                and "/api/v1/jobToken/refresh" not in self.paths()
+            ):
+                return httpx.Response(
+                    200, json={"code": "105", "message": "Login expired"}
+                )
             return httpx.Response(200, json=self.catalogue)
         if path == "/api/v1/deviceToken/poll":
             return httpx.Response(
@@ -511,6 +519,17 @@ class StreamingTest(PluginTestCase):
         )
         self.assertEqual(self.qoder.chat_calls, 0)
         await instance.terminate()
+
+    async def test_an_expired_catalogue_does_not_spend_the_chat_attempt(self) -> None:
+        # The catalogue refuses the stored token until it has been refreshed.
+        # Reading it is not a chat attempt, so one attempt still gets a reply.
+        qoder_client._CATALOGUES.clear()
+        self.qoder.catalogue_login_expired = True
+        instance = self.make_provider()
+        responses = await self.stream(instance, prompt="hi", request_max_retries=1)
+        self.assertEqual(self.chain_text(responses[-1]), "Hello")
+        self.assertEqual(self.qoder.chat_calls, 1)
+        self.assertEqual(self.qoder.paths().count("/api/v1/jobToken/refresh"), 1)
 
     async def test_the_sampling_fields_of_the_extra_body_reach_the_wire(self) -> None:
         instance = provider.ProviderQoder(

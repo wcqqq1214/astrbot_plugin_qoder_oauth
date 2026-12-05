@@ -528,10 +528,13 @@ class ProviderQoder(Provider):
                 selected_identity = identity
 
             try:
-                guard()
-                attempts += 1
                 async with self._account_client(snapshot) as client:
+                    # Reading the catalogue is not a chat attempt: it may use
+                    # the one credential refresh, and the caller's limit is
+                    # spent only on the chat request that follows.
                     selected = await qoder_client.model_info(client, snapshot, model)
+                    guard()
+                    attempts += 1
                     chunks: list[bytes] = []
                     async for chunk in qoder_client.stream_chat(
                         client,
