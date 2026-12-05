@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.1.1] - 2026-12-06
+
+### 修复
+
+- Qoder 账号层改用 AstrBot 提供的日志接口，满足插件市场的日志规范。
+
+### Fixed
+
+- Use AstrBot's logger in the Qoder account layer to meet the plugin marketplace's logging requirements.
+
 ## [v0.1.0] - 2026-12-05
 
 ### 新增

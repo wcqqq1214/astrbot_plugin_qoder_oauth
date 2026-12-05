@@ -25,7 +25,7 @@ async def _resolve_reply_language(plugin_obj: Any, event: AstrMessageEvent) -> s
     "astrbot_plugin_qoder_oauth",
     "wcqqq1214",
     "用 Qoder 订阅在 AstrBot 聊天，无需 API Key。",
-    "0.1.0",
+    "0.1.1",
 )
 class Qoder_OAuth_Plugin(Star):
     def __init__(

@@ -1,6 +1,6 @@
 [project]
 name = "astrbot-plugin-qoder-oauth"
-version = "0.1.0"
+version = "0.1.1"
 description = "AstrBot provider plugin: log in with your Qoder subscription and use its quota instead of an API key"
 readme = "README.md"
 license = { text = "AGPL-3.0" }
