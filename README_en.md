@@ -93,6 +93,8 @@ The table lists what Qoder's model catalogue declares (read on 2026-12-05); the 
 
 Manage all accounts under **Plugin Views → providers**:
 
+![Qoder account and quota management page](docs/images/providers.jpg)
+
 - **Check quotas**: Click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible. The panel shows the credits the account's last request cost and what it would have cost without the discount.
 - **Edit or disable**: Click the gear icon to rename an account, change routing, sign in again or remove it. Use the toggle on the right to enable or disable an account.
 - **Default account & model bindings**: With multiple accounts, use the gear menu to **Set as default**. A single model is pinned to an account in the model's **bound account** field.
