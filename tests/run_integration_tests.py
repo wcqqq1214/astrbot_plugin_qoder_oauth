@@ -51,7 +51,7 @@ from astrbot_plugin_qoder_oauth.src.credential_store import (
     is_sealed,
 )
 from astrbot_plugin_qoder_oauth.src.qoder import codec, protocol
-from astrbot_plugin_qoder_oauth.src.qoder.errors import QoderPlanError
+from astrbot_plugin_qoder_oauth.src.qoder.errors import QoderAuthError, QoderPlanError
 
 PT = runtime.PROVIDER_TYPE
 MODEL_ID = "qoder/qfmodel"
@@ -670,6 +670,17 @@ class ErrorTest(PluginTestCase):
         stored = self.conf["provider_sources"][0]["oauth_accounts"][0]["key"]
         self.assertTrue(is_sealed(stored))
         self.assertNotIn("jt-2", stored)
+
+    async def test_a_401_with_one_attempt_refreshes_without_a_second_request(
+        self,
+    ) -> None:
+        self.qoder.chat_status = {"u-1": 401}
+        instance = self.make_provider()
+        with self.assertRaises(QoderAuthError):
+            await self.stream(instance, prompt="hi", request_max_retries=1)
+        self.assertEqual(self.qoder.chat_calls, 1)
+        self.assertEqual(self.qoder.paths().count("/api/v1/jobToken/refresh"), 1)
+        self.assertEqual(self.coordinator.read_snapshot("acc-1").job_token, "jt-2")
 
     async def test_a_401_that_cannot_be_refreshed_asks_for_a_sign_in(self) -> None:
         self.qoder.chat_status = {"u-1": 401}

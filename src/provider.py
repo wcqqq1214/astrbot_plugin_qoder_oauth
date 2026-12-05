@@ -567,6 +567,11 @@ class ProviderQoder(Provider):
                         force_refresh=True,
                         check_cooldown=False,
                     )
+                    if attempts >= max_attempts:
+                        # AstrBot counts the first request in this setting, so
+                        # the refreshed credentials are kept for the next turn
+                        # but this one gets no second chat request.
+                        raise
                     continue
                 if kind == "credential" and not emitted_chunk:
                     coordinator.mark_reauthentication(snapshot)
