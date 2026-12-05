@@ -295,6 +295,22 @@ summary:focus-visible {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+/* Unofficial access: always in view, small and quiet, icon in warning colour. */
+.risk-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: -12px 0 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.risk-note svg {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  flex: none;
+  color: var(--warn-text);
+}
 
 /* ---------- Account list ---------- */
 .provider-list {

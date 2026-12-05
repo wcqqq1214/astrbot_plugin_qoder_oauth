@@ -151,6 +151,7 @@ function applyLocale(locale) {
   document.title = t.title;
   for (const [id, value] of Object.entries({
     title: t.title,
+    "risk-note": t.riskNote,
     "add-provider-label": t.add,
     "empty-title": t.emptyTitle,
     "empty-pat": t.methodPat,

@@ -38,6 +38,8 @@ export const strings = {
       usage_failed: "Could not load quota. Try again later.",
     },
     title: "Qoder accounts",
+    riskNote:
+      "Unofficial: requests are sent as Qoder's client would, so Qoder may ban the account. Use an account you can afford to lose.",
     refresh: "Refresh status",
     enable: (name) => `Enable ${name}`,
     disabledTag: "Disabled",
@@ -198,6 +200,7 @@ export const strings = {
       usage_failed: "额度查询失败，请稍后重试。",
     },
     title: "Qoder 账号",
+    riskNote: "非官方做法：模拟 Qoder 客户端发请求，可能被 Qoder 封号。请使用可承受损失的账号。",
     refresh: "刷新状态",
     enable: (name) => `启用 ${name}`,
     disabledTag: "已停用",
@@ -354,6 +357,8 @@ export const strings = {
       usage_failed: "Не удалось загрузить лимит. Повторите попытку позже.",
     },
     title: "Аккаунты Qoder",
+    riskNote:
+      "Неофициально: запросы отправляются как от клиента Qoder, поэтому Qoder может заблокировать аккаунт. Используйте аккаунт, потерю которого готовы принять.",
     refresh: "Обновить статус",
     enable: (name) => `Включить ${name}`,
     disabledTag: "Отключён",
@@ -509,6 +514,8 @@ export const strings = {
       usage_failed: "利用枠を取得できませんでした。後で再試行してください。",
     },
     title: "Qoder アカウント",
+    riskNote:
+      "非公式の手法です。Qoder クライアントとしてリクエストを送るため、アカウントを停止される可能性があります。失っても困らないアカウントを使用してください。",
     refresh: "状態を更新",
     enable: (name) => `${name} を有効にする`,
     disabledTag: "無効",
