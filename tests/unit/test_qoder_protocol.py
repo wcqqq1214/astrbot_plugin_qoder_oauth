@@ -180,6 +180,27 @@ class ChatBodyTest(unittest.TestCase):
             1000000,
         )
 
+        # One picture costs the same whatever its encoding, so the same image
+        # as a 1.6 MB PNG rather than a 450 KB JPEG stays in the default window.
+        def picture(mime: str, size: int) -> dict[str, Any]:
+            return {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "what is this?"},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:{mime};base64,{'A' * size}"},
+                    },
+                ],
+            }
+
+        self.assertEqual(
+            window(messages=[picture("image/jpeg", 600000)], max_tokens=1000), 200000
+        )
+        self.assertEqual(
+            window(messages=[picture("image/png", 2100000)], max_tokens=1000), 200000
+        )
+
     def test_only_the_sampling_fields_qoder_honours_are_sent(self) -> None:
         body = json.loads(
             protocol.build_chat_body(

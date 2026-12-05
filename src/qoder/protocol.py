@@ -53,6 +53,13 @@ _PARAMETER_RE = re.compile(r"<parameter=([^>]+)>(.*?)</parameter>", re.DOTALL)
 
 _DEFAULT_MAX_TOKENS = 32000
 
+#: What one image block costs in a context window, whatever its encoded size.
+#: AstrBot's own context estimate charges a flat 765 tokens per image
+#: (``astrbot/core/agent/context/token_counter.py``). Counting an image's
+#: Base64 payload as text made the same picture ask for a larger window when
+#: it was sent as PNG rather than JPEG.
+IMAGE_TOKEN_ESTIMATE = 765
+
 
 def new_id() -> str:
     """A fresh request id without dashes."""
@@ -202,6 +209,28 @@ def _native_tools(tools: Any, tool_choice: Any) -> list[dict[str, Any]]:
     return native
 
 
+def _text_and_images(
+    messages: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], int]:
+    """The messages with every image's data left out, and how many they carry."""
+    stripped: list[dict[str, Any]] = []
+    images = 0
+    for message in messages:
+        content = message.get("content")
+        if not isinstance(content, list):
+            stripped.append(message)
+            continue
+        blocks: list[Any] = []
+        for block in content:
+            if isinstance(block, dict) and block.get("type") == "image_url":
+                images += 1
+                blocks.append({"type": "image_url"})
+            else:
+                blocks.append(block)
+        stripped.append({**message, "content": blocks})
+    return stripped, images
+
+
 def _window_for(
     messages: list[dict[str, Any]],
     tools: Any,
@@ -213,14 +242,16 @@ def _window_for(
     The window Qoder's own client picks by default while the request fits it,
     else the smallest window that holds it, else the largest: a larger window
     may cost more, so it is asked for only when the conversation needs it. The
-    request's size is counted generously, a token for every 3 bytes of its
-    JSON, and the reply's ``max_tokens`` is counted in it, so a window is
-    raised a little early rather than late.
+    request's text and tool definitions are counted generously, a token for
+    every 3 bytes of their JSON, each image block is charged a flat estimate
+    rather than the Base64 text it carries, and the reply's ``max_tokens`` is
+    counted in it, so a window is raised a little early rather than late.
     """
     if not model.windows:
         return model.context_length
-    size = len(_compact({"m": messages, "t": tools}).encode("utf-8"))
-    need = -(-size // 3) + max_tokens
+    text, images = _text_and_images(messages)
+    size = len(_compact({"m": text, "t": tools}).encode("utf-8"))
+    need = -(-size // 3) + images * IMAGE_TOKEN_ESTIMATE + max_tokens
     if need <= model.context_length:
         return model.context_length
     return next(
