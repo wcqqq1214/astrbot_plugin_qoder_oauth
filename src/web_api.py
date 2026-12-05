@@ -19,8 +19,8 @@ from .credential_store import (
     CredentialSourceError,
     ReauthenticationRequiredError,
 )
-from .qoder import auth, models
-from .qoder.errors import QoderAuthError, QoderError, QoderHTTPError
+from .qoder import auth
+from .qoder.errors import QoderError, QoderHTTPError
 from .source_editor import HookCompatibilityError
 
 _MAX_LOGIN_SESSIONS = 8
@@ -399,60 +399,6 @@ async def _handle_account_usage() -> Any:
     )
 
 
-async def _handle_models_list() -> Any:
-    if message := _login_request_error():
-        return _error_response(message, 403)
-    try:
-        source_id = await _requested_source_id()
-        coordinator = runtime.get_coordinator()
-        snapshot = await coordinator.get_snapshot(source_id, check_cooldown=False)
-        settings = coordinator.source_settings(source_id)
-        try:
-            catalogue = await qoder_client.fetch_models(
-                snapshot, settings["proxy"] or None
-            )
-        except Exception as exc:  # noqa: BLE001 - one renewal, then report the failure
-            if not isinstance(exc, QoderAuthError):
-                logger.error(
-                    "Qoder model catalogue failed: %s",
-                    qoder_client.safe_error_summary(exc),
-                )
-                return _error_response("models_failed", 502)
-            snapshot = await coordinator.get_snapshot(
-                source_id, force_refresh=True, check_cooldown=False
-            )
-            catalogue = await qoder_client.fetch_models(
-                snapshot, settings["proxy"] or None
-            )
-    except CredentialError as exc:
-        return _error_response(exc.code, 400)
-    except Exception as exc:  # noqa: BLE001 - do not expose provider responses
-        logger.error(
-            "Qoder model catalogue failed: %s", qoder_client.safe_error_summary(exc)
-        )
-        return _error_response("models_failed", 502)
-    return json_response(
-        {
-            "status": "success",
-            "models": [
-                {
-                    "id": model.id,
-                    "key": model.key,
-                    "name": model.name,
-                    "is_default": model.is_default,
-                    "is_reasoning": model.is_reasoning,
-                    "price_factor": model.price_factor,
-                    "price": models.format_price_factor_credits(model.price_factor),
-                    "max_input_tokens": model.max_input_tokens,
-                    "max_output_tokens": model.max_output_tokens,
-                }
-                for model in catalogue
-            ],
-        },
-        headers=_NO_STORE_HEADERS,
-    )
-
-
 def register_routes(context: Context) -> None:
     """Register the plugin WebUI endpoints."""
     for route, handler in (
@@ -471,7 +417,6 @@ def register_routes(context: Context) -> None:
         ("device/cancel", _handle_device_cancel, "Cancel a Qoder device login"),
         ("account/status", _handle_account_status, "Qoder account status"),
         ("account/usage", _handle_account_usage, "Qoder subscription quota"),
-        ("models/list", _handle_models_list, "Qoder model catalogue"),
     ):
         context.register_web_api(
             "/astrbot_plugin_qoder_oauth/" + route, handler, ["POST"], description

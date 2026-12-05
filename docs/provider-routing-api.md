@@ -12,7 +12,6 @@ All endpoints are mounted under `/astrbot_plugin_qoder_oauth/` through AstrBot's
 | `POST routing/update` | Set the default account (`account_id`) or pin/unpin a model's account (`model_id`). |
 | `POST account/status` | Return the sanitized status of one account (`source_id`). |
 | `POST account/usage` | Return the quota pools of one account. |
-| `POST models/list` | Return the model catalogue of one account. |
 | `POST pat/login` | Sign in with a Personal Access Token (`personal_token`, optional `name`, `source_id`). |
 | `POST device/start` | Start a browser device login (`name`, `source_id`); returns `session_id` and `authorize_url`. |
 | `POST device/poll` | Poll an owned device login (`session_id`); returns `starting`, `pending`, `saving`, `success`, `error` or `timeout`. |
@@ -22,7 +21,7 @@ Errors are returned as `{"status": "error", "message": "<code>"}`. Codes are sta
 
 - Credential store: `invalid_request`, `invalid_name`, `invalid_credentials`, `not_logged_in`, `reauth_required`, `refresh_failed`, `cooling`, `provider_not_found`, `provider_exists`, `provider_disabled`, `model_not_found`, `migration_pending`, `account_in_use`, `account_has_models`, `save_failed`, `configuration_unavailable`.
 - Login: `pat_refused`, `identity_unavailable`, `network_error`, `login_failed`, `login_expired`, `login_starting`, `login_saving`, `login_in_use`, `login_sessions_full`, `login_sessions_full_user`.
-- Quota and models: `usage_failed`, `models_failed`.
+- Quota: `usage_failed`.
 - Compatibility: `incompatible_astrbot` (HTTP 503).
 
 ## Single AstrBot source and account selection

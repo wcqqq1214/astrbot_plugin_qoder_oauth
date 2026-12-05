@@ -5,8 +5,9 @@ same COSY envelope the chat endpoint uses, so the plugin never depends on a
 hard-coded list. Ported from CLIProxyAPI
 ``internal/auth/qoder/models.go``.
 
-Only the ``chat`` scene of the listing is read, which is the scene the chat
-endpoint serves.
+The ``app`` scene is what the chat endpoint serves: its request names the
+``app`` session type. A ``chat`` model the app scene no longer lists follows
+the last model the two scenes share, so a model picked before stays listed.
 """
 
 from __future__ import annotations
@@ -26,29 +27,14 @@ _MODELS_TIMEOUT = 10.0
 
 @dataclass(frozen=True)
 class ModelInfo:
-    """One entry of the listing's ``chat`` scene."""
+    """One model of the listing."""
 
     key: str
-    display_name: str = ""
-    format: str = ""
-    source: str = ""
-    enable: bool = False
-    is_vl: bool = False
-    is_reasoning: bool = False
-    is_default: bool = False
-    price_factor: float = 0.0
-    max_input_tokens: int = 0
-    max_output_tokens: int = 0
 
     @property
     def id(self) -> str:
         """The model id AstrBot sees, e.g. ``qoder/qfmodel``."""
         return f"{PROVIDER_KEY}/{self.key.strip()}"
-
-    @property
-    def name(self) -> str:
-        """What to show a user: the display name, else the key."""
-        return self.display_name.strip() or self.key.strip()
 
 
 def build_models_url(base_url: str = API_HOST) -> str:
@@ -65,38 +51,34 @@ def is_routable_model(key: str) -> bool:
     return key.strip() not in NON_ROUTABLE_MODEL_KEYS
 
 
-def format_price_factor_credits(price_factor: float) -> str:
-    """Qoder's billing multiplier for a model, as the model UI shows it.
+def _scene_models(body: dict[str, Any]) -> list[dict[str, Any]]:
+    """The listing entries a request can name, in Qoder's own order.
 
-    A missing ``price_factor`` decodes to zero and means the model is free.
+    The app scene comes first, then each chat model the app scene no longer
+    lists, after the last model the two scenes share. An entry the app scene
+    also has is kept once, as the app scene's own.
     """
-    return f"x{price_factor:.2f} credits"
-
-
-def _model_from(entry: dict[str, Any]) -> ModelInfo:
-    context_config = entry.get("context_config")
-    max_output = 0
-    if isinstance(context_config, dict):
-        raw = context_config.get("max_output_tokens")
-        if isinstance(raw, int) and not isinstance(raw, bool):
-            max_output = raw
-    return ModelInfo(
-        key=str(entry.get("key") or ""),
-        display_name=str(entry.get("display_name") or ""),
-        format=str(entry.get("format") or ""),
-        source=str(entry.get("source") or ""),
-        enable=bool(entry.get("enable")),
-        is_vl=bool(entry.get("is_vl")),
-        is_reasoning=bool(entry.get("is_reasoning")),
-        is_default=bool(entry.get("is_default")),
-        price_factor=float(entry.get("price_factor") or 0.0),
-        max_input_tokens=int(entry.get("max_input_tokens") or 0),
-        max_output_tokens=max_output,
-    )
+    entries = list(body.get("app") or [])
+    after = -1
+    for entry in body.get("chat") or []:
+        shared = next(
+            (
+                index
+                for index, other in enumerate(entries)
+                if other.get("key") == entry.get("key")
+            ),
+            -1,
+        )
+        if shared >= 0:
+            after = shared
+            continue
+        after += 1
+        entries.insert(after, entry)
+    return entries
 
 
 def parse_models(body: Any) -> list[ModelInfo]:
-    """The enabled, routable chat models a listing body names.
+    """The enabled, routable models a listing body names.
 
     ``body`` may be the raw JSON text or an already-decoded mapping.
     """
@@ -107,15 +89,10 @@ def parse_models(body: Any) -> list[ModelInfo]:
             raise QoderError("Qoder's model listing is not valid JSON.") from exc
     if not isinstance(body, dict):
         raise QoderError("Qoder's model listing is not a JSON object.")
-    chat = body.get("chat")
-    if not isinstance(chat, list):
-        return []
     models: list[ModelInfo] = []
-    for entry in chat:
-        if not isinstance(entry, dict):
-            continue
-        model = _model_from(entry)
-        if model.enable and is_routable_model(model.key):
+    for entry in _scene_models(body):
+        model = ModelInfo(key=str(entry.get("key") or ""))
+        if entry.get("enable") and is_routable_model(model.key):
             models.append(model)
     return models
 

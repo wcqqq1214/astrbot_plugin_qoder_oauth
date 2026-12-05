@@ -16,23 +16,39 @@ from src.qoder.errors import QoderError, QoderPlanError
 USER = QoderUser(uid="u-1", token="jt-1", machine_id="m-1")
 
 LISTING = """{"chat":[
-    {"key":"auto","display_name":"Auto","enable":true,"max_input_tokens":200000},
-    {"key":"qfmodel","display_name":"Qwen3.8-Flash","enable":true,"is_vl":true,"max_input_tokens":180000},
-    {"key":"qmodel_38max","display_name":"Qwen3.8-Max","enable":true,"max_input_tokens":180000,"is_reasoning":true},
-    {"key":"ultimate","display_name":"Ultimate","enable":false,"max_input_tokens":1000000}
+    {"key":"auto","display_name":"Auto","enable":true},
+    {"key":"qfmodel","display_name":"Qwen3.8-Flash","enable":true},
+    {"key":"qmodel_38max","display_name":"Qwen3.8-Max","enable":true},
+    {"key":"ultimate","display_name":"Ultimate","enable":false}
 ],"assistant":[]}"""
 
 
 class ParseModelsTest(unittest.TestCase):
-    def test_keeps_enabled_routable_chat_models(self) -> None:
+    def test_keeps_enabled_routable_models(self) -> None:
         parsed = models.parse_models(LISTING)
         self.assertEqual([model.key for model in parsed], ["qfmodel", "qmodel_38max"])
         self.assertEqual(parsed[0].id, "qoder/qfmodel")
-        self.assertTrue(parsed[0].is_vl)
-        self.assertEqual(parsed[0].display_name, "Qwen3.8-Flash")
-        self.assertEqual(parsed[0].name, "Qwen3.8-Flash")
-        self.assertEqual(parsed[0].max_input_tokens, 180000)
-        self.assertTrue(parsed[1].is_reasoning)
+
+    def test_the_app_scene_comes_first_and_keeps_chat_only_models(self) -> None:
+        parsed = models.parse_models(
+            {
+                "app": [
+                    {"key": "auto", "enable": True},
+                    {"key": "fast", "enable": True},
+                    {"key": "qmodel_38max", "enable": True},
+                    {"key": "ultimate", "enable": False},
+                ],
+                "chat": [
+                    {"key": "qmodel_38max", "enable": True},
+                    {"key": "jmodel", "enable": True},
+                    {"key": "fast", "enable": True},
+                    {"key": "performance", "enable": False},
+                ],
+            }
+        )
+        self.assertEqual(
+            [model.key for model in parsed], ["fast", "qmodel_38max", "jmodel"]
+        )
 
     def test_an_empty_listing_has_no_models(self) -> None:
         self.assertEqual(models.parse_models("{}"), [])
@@ -46,20 +62,6 @@ class ParseModelsTest(unittest.TestCase):
         parsed = models.parse_models(json.loads(LISTING))
         self.assertEqual(len(parsed), 2)
 
-    def test_max_output_tokens_comes_from_the_context_config(self) -> None:
-        parsed = models.parse_models(
-            {
-                "chat": [
-                    {
-                        "key": "qfmodel",
-                        "enable": True,
-                        "context_config": {"max_output_tokens": 65536},
-                    }
-                ]
-            }
-        )
-        self.assertEqual(parsed[0].max_output_tokens, 65536)
-
     def test_routability(self) -> None:
         self.assertFalse(models.is_routable_model(""))
         self.assertFalse(models.is_routable_model("  "))
@@ -69,10 +71,6 @@ class ParseModelsTest(unittest.TestCase):
 
     def test_id_format(self) -> None:
         self.assertEqual(models.ModelInfo(key="  qfmodel  ").id, "qoder/qfmodel")
-
-    def test_price_factor_text(self) -> None:
-        self.assertEqual(models.format_price_factor_credits(0), "x0.00 credits")
-        self.assertEqual(models.format_price_factor_credits(0.5), "x0.50 credits")
 
     def test_url(self) -> None:
         url = models.build_models_url("https://api3.qoder.sh")

@@ -669,10 +669,22 @@ class ProviderQoder(Provider):
                 raise
             raise RoutingExhaustedError(failures, "startup_timeout") from None
 
+    def _listing_source_id(self, coordinator: Any) -> str:
+        """The account whose catalogue this source lists.
+
+        The dashboard builds the listing instance from the shared source,
+        which holds no credentials of its own: with no default account set the
+        instance names the shared source, so the first enabled account lists.
+        """
+        registry = coordinator.providers
+        source_id = self._source_id
+        accounts = [s["id"] for s in registry.owned() if registry.enabled(s["id"])]
+        return source_id if source_id in accounts or not accounts else accounts[0]
+
     async def get_models(self) -> list[str]:
         try:
             coordinator = runtime.get_coordinator()
-            source_id = self._source_id
+            source_id = self._listing_source_id(coordinator)
             settings = coordinator.source_settings(source_id)
             snapshot = await coordinator.get_snapshot(source_id)
             try:
