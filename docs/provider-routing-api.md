@@ -67,7 +67,7 @@ The quota endpoint prefers a live device token and falls back to the job token. 
 - **fixed** (default): the account bound to the model is the only candidate.
 - **auto**: the bound account is tried first, then the other enabled accounts in list order.
 
-An automatic request has a 120-second budget for finding an account that accepts it. Once a stream opens, the model may think longer than that. An account that fails after output has started ends the request instead of switching. Each candidate gets at most `SOURCE_ATTEMPTS` attempts within AstrBot's `request_max_retries` budget. Qoder's business codes take precedence over HTTP and SSE status codes: `10605` is a temporary failure and quota codes enter cooldown. A remaining `403` is a plan refusal and is never retried or routed around. Metadata-only stream chunks do not disable retries. A fresh quota reading that reports available credits clears an existing cooldown.
+An automatic request has a 120-second budget for finding an account that accepts it. Once a stream opens, the model may think longer than that. An account that fails after output has started ends the request instead of switching. Each candidate gets at most `SOURCE_ATTEMPTS` attempts within AstrBot's `request_max_retries` budget. Qoder's business codes take precedence over HTTP and SSE status codes: `10605` is a temporary failure and quota codes enter cooldown. Any other `403` is treated as a plan refusal and is never retried or routed around. Metadata-only stream chunks do not disable retries. A fresh quota reading that reports available credits clears an existing cooldown.
 
 | Failure | Reason reported | Account state |
 | --- | --- | --- |

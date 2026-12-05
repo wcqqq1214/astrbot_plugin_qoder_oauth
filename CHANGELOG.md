@@ -46,19 +46,19 @@
 - Quota queries: the `/qoder_usage` command and the quota panel on the account page.
 - Error messages split by status code: `401` asks for a new sign-in, `403` reports that the plan or account may not support the model, `429` reports that the quota window is used up and cools the account down.
 - Command replies and error messages in Chinese, English, Russian and Japanese.
-- Image input: images are sent to Qoder as `image_url` content blocks, with AstrBot resolving local paths and http addresses to data URLs, and images in the conversation history are kept. Audio input is still unsupported.
+- Image input: images are sent to Qoder as `image_url` content blocks, with AstrBot resolving local paths and HTTP URLs to data URLs, and images in the conversation history are preserved. Audio input is still unsupported.
 - The quota panel shows the credits the last request cost and what it would have cost without the discount.
 - A note at the top of the account page says the access is unofficial, that Qoder may ban the account, and to use an account you can afford to lose.
 
 ### Changed
 
-- Declare each model's own capabilities from the catalogue: context window, thinking effort and switch, vision and reasoning flags, instead of a fixed 200K context and medium effort for every model; `custom_extra_body` can override `context_length`.
+- Declare each model's own capabilities from the catalogue: context window, thinking effort and switch, vision and reasoning flags, instead of hardcoding 200K context and medium effort for every model; `custom_extra_body` can override `context_length`.
 - Read and cache the model catalogue per account; a model the catalogue does not have is refused instead of being silently replaced with `qoder/qfmodel`.
 - Fall back to the shipped model list (captured on 2026-12-05) when the catalogue cannot be read.
 - Choose the context window by request size: raise it to the smallest window that holds the request (400K / 1M) only when the default window does not.
 - Send `temperature` and `top_p` from `custom_extra_body` to Qoder; the other sampling parameters are ignored by Qoder's gateway and are not sent.
-- Use Qoder's native tool calling: tools go out in the request's top-level `tools` field, an assistant turn keeps its `tool_calls` and a result comes back as a `tool` turn naming the call it answers, instead of a `<tool_call>` text format taught in the system prompt (a call a model still writes as a text frame is read as before).
-- The add-on credits pool is named 加购积分 in Chinese.
+- Use Qoder's native tool calling: tools go out in the request's top-level `tools` field, an assistant turn keeps its `tool_calls` and a result comes back as a `tool` turn naming the call it answers, instead of instructing a `<tool_call>` text format in the system prompt (text-frame tool calls emitted by a model are still parsed).
+- Display the add-on quota pool as "加购积分" in Chinese.
 
 ### Fixed
 
@@ -67,5 +67,5 @@
 - Preserve configuration guards and account selectors when reloading alongside the OpenAI OAuth plugin.
 - Handle SSE errors and Qoder's queue/quota codes; metadata-only chunks no longer disable retries.
 - Keep the default model usable during catalogue failures and clear cooldowns when fresh quota shows available credits.
-- The Plugin View shows its default locale in the first paint instead of switching from English.
-- The bars of two quota pools sharing a line are aligned, even when one of them has no reset note.
+- Render the Plugin View in its default locale on first paint instead of flashing English first.
+- Align progress bars for two quota pools on the same row even when one lacks a reset note.

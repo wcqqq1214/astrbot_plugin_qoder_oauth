@@ -1,8 +1,8 @@
 {
   "metadata": {
     "display_name": "Qoder Subscription Sign-in",
-    "short_desc": "Use your Qoder subscription in AstrBot without an API key.",
-    "desc": "Sign in with a personal access token or the device flow, manage multiple accounts, check quotas, and fetch the model list dynamically."
+    "short_desc": "Chat in AstrBot with your Qoder subscription, no API key needed.",
+    "desc": "Supports PAT and browser authorization, multi-account management with fallback, quota tracking, and dynamic model lists."
   },
   "pages": {
     "providers": {

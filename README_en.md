@@ -37,17 +37,17 @@
 
 ---
 
-Uses the quota included with a Qoder international site (qoder.com) subscription rather than an API balance. Requires **AstrBot 4.30.3+**, Python 3.12+ and a Qoder subscription account. Only the international site is supported: Qoder CN, Qoder Teams, QwenWork and audio input are not; image input works.
+Chat in AstrBot using the quota included in a Qoder (qoder.com) subscription, without paying for API credits. Requires **AstrBot 4.30.3+** and Python 3.12+. Only personal accounts on the international site are supported (Qoder CN, Qoder Teams, and QwenWork are not); image input works, while audio, PDFs, and other file inputs are not supported.
 
 > [!WARNING]
-> This plugin spends subscription quota through the private endpoints of Qoder's own client rather than an official Qoder API, which may violate Qoder's Terms of Service and get your account restricted or banned. Use an account you can afford to lose; see the [risk notice](#risk-notice).
+> This plugin uses Qoder's private client endpoints rather than an official public API. Doing so may violate Qoder's Terms of Service and lead to account restrictions or bans. Use an account you can afford to lose; see the [risk notice](#risk-notice).
 
 ## Quick start
 
 ### Option 1: Personal Access Token (recommended)
 
-1. Open the [Qoder integrations page](https://qoder.com/account/integrations) and create a Personal Access Token (it starts with `pt-`).
-2. Open **Plugin Views → providers** on the plugin detail page, click **Add account → Personal access token**, paste the token and save.
+1. Open the [Qoder integrations page](https://qoder.com/account/integrations) and create a Personal Access Token (starts with `pt-`).
+2. Open **Plugin Views → providers** on the plugin detail page, click **Add account → Personal access token**, paste the token, and save.
 3. Select **Qoder Subscribe** in AstrBot's model settings and add a model; see [Adding a model](#adding-a-model).
 
 ### Option 2: Browser device authorization (multi-account)
@@ -59,7 +59,7 @@ Uses the quota included with a Qoder international site (qoder.com) subscription
 Administrators can also sign in from a **private chat** with `/qoder_login`; see [Commands](#commands).
 
 > [!IMPORTANT]
-> Both methods support several independent accounts. Signing in again with an account that is already stored updates that account instead of adding a duplicate. A token is a sensitive credential: enter it only in a private chat or in the dashboard, never in a group chat. After signing in, delete the token on the Qoder integrations page.
+> Both methods support multiple independent accounts; signing in again with an existing account updates it instead of creating a duplicate. Treat tokens as sensitive credentials—only enter them in a private chat or the dashboard, never in a group chat. Once signed in, delete the token on Qoder's integrations page.
 
 ## Adding a model
 
@@ -67,27 +67,27 @@ Administrators can also sign in from a **private chat** with `/qoder_login`; see
 2. Click **Fetch model list**. The plugin reads the models the account can use from Qoder and shows them under **Available models**; click a model to add it.
 3. To pin a model to one account, choose it in the model's **bound account** field; leave it empty to follow the default account.
 
-Model IDs are the names Qoder shows (for example `MiniMax-M4`); the plugin maps each one to Qoder's internal catalogue key.
+Use the model name shown in Qoder as the model ID (e.g., `MiniMax-M4`); the plugin maps it to Qoder's internal catalogue key.
 
-- **The catalogue is per account**: each account reads its own catalogue. A model the account's catalogue does not have is refused with a prompt to fetch the model list again, never silently replaced with another model.
-- **When the catalogue cannot be read**: the plugin uses its own shipped list (captured on 2026-12-05).
-- **Routing tiers**: `Ultimate`, `Fast` and `Efficient` are entries Qoder routes by tier, not single models.
-- **Context window**: the default window Qoder's own client uses (200K), raised to the smallest window that holds the request (400K / 1M) only when the request does not fit.
-- **Sampling parameters**: `temperature` and `top_p` in `custom_extra_body` are sent to Qoder; `stop`, `top_k`, `seed` and the like are ignored by Qoder's gateway and are not sent.
+- **Per-account catalogue**: each account fetches its own available models. If a model is missing from that catalogue, the request fails and asks you to refresh the list instead of silently falling back to another model.
+- **Fallback list**: if the catalogue endpoint fails, the plugin falls back to a bundled model list (captured 2026-12-05).
+- **Routing tiers**: `Ultimate`, `Fast`, and `Efficient` are Qoder's tier-routed presets rather than individual models.
+- **Context window**: defaults to 200K (matching Qoder's client) and steps up to the smallest window that fits the request (400K or 1M) only when needed.
+- **Sampling parameters**: only `temperature` and `top_p` from `custom_extra_body` are forwarded to Qoder; unsupported parameters like `stop`, `top_k`, and `seed` are omitted.
 
 > [!NOTE]
-> Verified on 2026-12-05: Qoder's chat endpoint takes no PDF or file input (the content blocks are silently dropped) and returns no image output; images are the only supported input.
+> Tested on 2026-12-05: Qoder's chat endpoint does not support PDF or file inputs (those blocks are silently dropped) and does not return generated images; only image inputs are supported.
 
 ### Model capabilities
 
-The table lists what Qoder's model catalogue declares (read on 2026-12-05); the plugin sends each request according to the model's own entry.
+Capabilities declared by Qoder's model catalogue (as of 2026-12-05); requests follow each model's entry:
 
 | Capability | Support |
 | --- | --- |
-| Image input | Every model; images are sent as `image_url` content blocks. |
-| Tool calls | Every model, through Qoder's native tool calling. |
-| Reasoning | Every model except `Fast` and `Efficient`, which offer no thinking efforts. |
-| Context window | 200K by default, raised to 400K or 1M when a request does not fit; `Efficient` is fixed at 200K. |
+| Image input | All models, sent as `image_url` content blocks. |
+| Tool calls | All models, via Qoder's native tool calling. |
+| Reasoning | All models except `Fast` and `Efficient`, which have no thinking-effort levels. |
+| Context window | 200K by default, scaling to 400K or 1M when a request exceeds it; `Efficient` is fixed at 200K. |
 
 ## Accounts and quotas
 
@@ -95,7 +95,7 @@ Manage all accounts under **Plugin Views → providers**:
 
 ![Qoder account and quota management page](https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/blob/main/docs/images/providers.jpg?raw=true)
 
-- **Check quotas**: Click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible. The panel shows the credits the account's last request cost and what it would have cost without the discount.
+- **Check quotas**: Click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible. It shows the credits spent on the last request alongside the pre-discount cost.
 - **Edit or disable**: Click the gear icon to rename an account, change routing, sign in again or remove it. Use the toggle on the right to enable or disable an account.
 - **Default account & model bindings**: With multiple accounts, use the gear menu to **Set as default**. A single model is pinned to an account in the model's **bound account** field.
 - **Automatic fallback**: Switch routing to **Automatic fallback** to try other enabled accounts in list order when the current account hits a quota limit, login expiry, or transient network error. Once a reply starts streaming, it will not switch mid-turn.
@@ -111,7 +111,7 @@ Quota can also be queried with the `/qoder_usage` command; see [Commands](#comma
 | `429` quota window used up | The quota window is used up; wait for it to reset or switch accounts | Marks the account as cooling and stops calling it; automatic fallback tries the next account. |
 | Model not in the catalogue | Qoder's catalogue has no such model; fetch the model list again | Sends no request and does not switch accounts. |
 
-Qoder's business error codes take precedence: `10605` means queued or temporarily busy, and quota codes mean exhausted credits, even when the HTTP status is `403`. Errors inside the stream receive the same handling. A fresh quota reading with available credits clears the cooldown after a top-up.
+Qoder's business error codes take precedence over HTTP status codes: `10605` indicates queuing or temporary load, and quota codes indicate exhausted credits even when returned with HTTP `403`. In-stream errors are handled the same way. After a top-up, any quota check showing available credits clears the cooldown.
 
 ## Commands
 
@@ -142,11 +142,11 @@ Neither sign-in method needs the Qoder client on the server. Device authorizatio
 
 ### The plugin says I need to sign in again?
 
-Qoder logins expire. The plugin first renews with the refresh token, then tries the saved Personal Access Token for a fresh login. When neither works, sign in again on the account page.
+Qoder sessions expire over time. The plugin tries the refresh token first, then falls back to the saved Personal Access Token. If both fail, sign in again from the accounts page.
 
 ### Why does each account have a different device identifier?
 
-At first sign-in the plugin generates a random UUID v4 device identifier for each account and keeps it fixed, matching how Qoder's desktop client identifies a machine. Signing in again with the same account keeps the original identifier.
+On first sign-in, the plugin generates a random UUID v4 device ID per account and persists it, matching how Qoder's desktop client identifies machines. Re-authenticating the same account reuses its existing ID.
 
 ## Risk notice
 

@@ -1,8 +1,8 @@
 {
   "metadata": {
     "display_name": "Qoder 订阅登录",
-    "short_desc": "用 Qoder 订阅在 AstrBot 聊天，无需 API Key。",
-    "desc": "支持 PAT 与设备流登录，可管理多账号、查看额度并动态拉取模型。"
+    "short_desc": "在 AstrBot 中使用 Qoder 订阅对话，无需 API Key。",
+    "desc": "支持 PAT 与浏览器授权登录，提供多账号管理、自动回退、额度查询与动态模型列表。"
   },
   "pages": {
     "providers": {

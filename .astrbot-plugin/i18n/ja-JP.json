@@ -1,8 +1,8 @@
 {
   "metadata": {
     "display_name": "Qoder サブスクリプションログイン",
-    "short_desc": "API キーなしで Qoder サブスクリプションを使って AstrBot とチャット。",
-    "desc": "PAT やデバイスフローでのログイン、複数アカウント管理、利用枠の確認、モデル一覧の動的取得に対応。"
+    "short_desc": "API キー不要で Qoder サブスクリプションから AstrBot でチャットできます。",
+    "desc": "PAT・ブラウザ認証ログイン、複数アカウント管理、自動切替、利用枠確認、モデル一覧の動的取得に対応。"
   },
   "pages": {
     "providers": {
