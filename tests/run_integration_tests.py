@@ -341,6 +341,7 @@ class PluginTestCase(unittest.IsolatedAsyncioTestCase):
     accounts: tuple[dict[str, Any], ...] = (account("acc-1"),)
 
     async def asyncSetUp(self) -> None:
+        qoder_client._CATALOGUES.clear()
         self.qoder = FakeQoder()
         self.config_path = WORKDIR / f"cmd_config_{self.id().rsplit('.', 1)[-1]}.json"
         self.conf = AstrBotConfig(
@@ -484,6 +485,8 @@ class StreamingTest(PluginTestCase):
     async def test_the_catalogue_lists_routable_models(self) -> None:
         instance = self.make_provider()
         self.assertEqual(await instance.get_models(), ["Qwen3.8-Flash", "Qwen3.8-Max"])
+        self.qoder.catalogue = {"chat": []}
+        self.assertEqual(await instance.get_models(), [])
 
     async def test_refreshing_the_list_updates_what_the_chat_sends(self) -> None:
         instance = self.make_provider()
@@ -517,13 +520,13 @@ class StreamingTest(PluginTestCase):
         self.assertEqual(
             str(caught.exception), messages.text("error.model_unknown", model="gpt-9")
         )
+        self.assertEqual(self.qoder.paths().count("/algo/api/v2/model/list"), 1)
         self.assertEqual(self.qoder.chat_calls, 0)
         await instance.terminate()
 
     async def test_an_expired_catalogue_does_not_spend_the_chat_attempt(self) -> None:
         # The catalogue refuses the stored token until it has been refreshed.
         # Reading it is not a chat attempt, so one attempt still gets a reply.
-        qoder_client._CATALOGUES.clear()
         self.qoder.catalogue_login_expired = True
         instance = self.make_provider()
         responses = await self.stream(instance, prompt="hi", request_max_retries=1)

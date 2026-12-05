@@ -747,10 +747,7 @@ class ProviderQoder(Provider):
                 entries, _ = await qoder_client.catalogue(
                     snapshot, settings["proxy"] or None
                 )
-            models = [model.id for model in entries]
-            if models:
-                return models
-            logger.warning("Qoder model catalogue contained no model IDs.")
+            return [model.id for model in entries]
         except (CredentialError, QoderAuthError):
             return [model.id for model in offline_models()]
         except Exception as exc:  # noqa: BLE001 - catalogue failure uses offline fallback

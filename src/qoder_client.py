@@ -114,16 +114,20 @@ async def _catalogue(
     proxy: str | None = None,
     *,
     client: httpx.AsyncClient | None = None,
-    refresh: bool = False,
+    requested_model: str | None = None,
 ) -> _Catalogue:
-    """The account's catalogue, read from Qoder unless it is already known.
+    """Read the account's catalogue unless it already contains the requested model.
 
     A listing Qoder will not serve is answered with the shipped catalogue and
     not cached, so the next request asks Qoder again.
     """
     account = snapshot.uid or snapshot.source_id
     cached = _CATALOGUES.get(account)
-    if cached is not None and not refresh:
+    if (
+        requested_model is not None
+        and cached is not None
+        and requested_model in cached.by_name
+    ):
         return cached
     try:
         entries = await fetch_models(snapshot, proxy, client=client)
@@ -154,7 +158,7 @@ async def catalogue(
     client: httpx.AsyncClient | None = None,
 ) -> tuple[list[models.ModelInfo], bool]:
     """The account's models and whether they are the shipped ones."""
-    result = await _catalogue(snapshot, proxy, client=client, refresh=True)
+    result = await _catalogue(snapshot, proxy, client=client)
     return result.entries, result.offline
 
 
@@ -170,9 +174,7 @@ async def model_info(
     key would bill the call to something the caller never picked.
     """
     name = model_name(model)
-    result = await _catalogue(snapshot, client=client)
-    if name not in result.by_name and not result.offline:
-        result = await _catalogue(snapshot, client=client, refresh=True)
+    result = await _catalogue(snapshot, client=client, requested_model=name)
     entry = result.by_name.get(name)
     if entry is None:
         raise UnknownModelError(name)
