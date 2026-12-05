@@ -92,11 +92,15 @@ class ParseUsageTest(unittest.TestCase):
         )
         self.assertTrue(parsed.exhausted)
 
-    def test_the_free_plan_is_named(self) -> None:
-        parsed = usage.parse_usage(
-            envelope(userType="personal_standard", userQuota={"total": 0, "used": 0})
-        )
-        self.assertEqual(parsed.plan, "Free")
+    def test_the_plan_is_named_by_its_tier(self) -> None:
+        for user_type, name in (
+            ("personal_standard", "Free"),
+            ("personal_pro", "Pro"),
+            ("personal_ultra", "Ultra"),
+        ):
+            with self.subTest(user_type=user_type):
+                parsed = usage.parse_usage(envelope(userType=user_type))
+                self.assertEqual(parsed.plan, name)
 
     def test_a_free_account_with_no_pool_reads_as_no_credits(self) -> None:
         parsed = usage.parse_usage(envelope(userType="personal_standard"))

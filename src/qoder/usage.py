@@ -31,7 +31,12 @@ _POOLS: tuple[tuple[str, str, str], ...] = (
     ("orgResourcePackage", "org_resource_package", "Shared credits"),
 )
 
-_FREE_PLAN = "personal_standard"
+# Qoder names a plan by its internal tier; the account page shows the tier.
+_PLAN_NAMES = {
+    "personal_standard": "Free",
+    "personal_pro": "Pro",
+    "personal_ultra": "Ultra",
+}
 
 
 @dataclass(frozen=True)
@@ -170,7 +175,7 @@ def parse_usage(envelope: Any) -> Usage:
             QuotaPool(name="Credits", used=0.0, total=0.0, resets_at_ms=until_ms)
         )
     return Usage(
-        plan="Free" if plan == _FREE_PLAN else str(plan or ""),
+        plan=_PLAN_NAMES.get(plan, str(plan or "")),
         pools=tuple(pools),
         until_ms=until_ms,
     )

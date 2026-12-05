@@ -63,8 +63,8 @@ Administrators can also sign in from a **private chat** with `/qoder_login`; see
 
 ## Adding a model
 
-1. Add a model in AstrBot's **model** settings and choose **Qoder Subscribe** as its provider source.
-2. Name the model `qoder/<catalogue key>`, for example `qoder/qfmodel`. The plugin reads the models the account can use from Qoder and lists those IDs in the model selector.
+1. Open **Qoder Subscribe** on AstrBot's **model providers** page.
+2. Click **Fetch model list**. The plugin reads the models the account can use from Qoder and shows them under **Available models**; click a model to add it.
 3. To pin a model to one account, choose it in the model's **bound account** field; leave it empty to follow the default account.
 
 The plugin owns the `qoder/` prefix, which keeps the source recognisable. When the catalogue cannot be read, the plugin falls back to `qoder/qfmodel`.
@@ -76,7 +76,6 @@ Manage all accounts under **Plugin Views → providers**:
 - **Check quotas**: Click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible.
 - **Edit or disable**: Click the gear icon to rename an account, change routing, sign in again or remove it. Use the toggle on the right to enable or disable an account.
 - **Default account & model bindings**: With multiple accounts, use the gear menu to **Set as default**. **Model account bindings** at the bottom of the page pins a single model to an account, as does the model's **bound account** field.
-- **Model list**: The **Qoder models** section at the bottom lists the models an account can use; copy a model ID and add it in AstrBot's model settings.
 - **Automatic fallback**: Switch routing to **Automatic fallback** to try other enabled accounts in list order when the current account hits a quota limit, login expiry, or transient network error. Once a reply starts streaming, it will not switch mid-turn.
 
 Quota can also be queried with the `/qoder_usage` command; see [Commands](#commands).

@@ -482,13 +482,14 @@ summary:focus-visible {
   font-weight: var(--medium);
 }
 /* One cell per credit pool: the label and what is left on one line, the bar
-   at the true ratio, then what was used and when the pool resets. */
+   at the true ratio, then when the pool resets. */
 .quota-list {
   margin-bottom: 16px;
 }
+/* Two pools per row, so a long pool name is never cut short. */
 .quota-rows {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 24px;
 }
 .quota-rows > .muted {
@@ -499,7 +500,6 @@ summary:focus-visible {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 6px 12px;
-  max-width: 380px;
   font-size: 13px;
 }
 .quota-name {
@@ -1047,7 +1047,7 @@ dialog::backdrop {
   box-shadow: var(--focus-shadow); /* taste-skill-ignore: focus ring. */
 }
 
-/* ---------- Model bindings and catalogue ---------- */
+/* ---------- Model bindings ---------- */
 /* A section is a quiet label above a bordered list; its controls sit on the
    label line, so nothing but content lives inside the list. */
 .section {
@@ -1085,159 +1085,6 @@ dialog::backdrop {
   font-family: var(--mono);
   font-size: 13px;
 }
-.models-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.models-controls label {
-  font-size: 13px;
-  color: var(--secondary);
-}
-.models-controls .select-input {
-  width: auto;
-  min-width: 150px;
-  max-width: 220px;
-}
-.models-result {
-  container-type: inline-size;
-  min-width: 0;
-}
-.models-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.models-table th {
-  padding: 8px 8px 6px 0;
-  text-align: start;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.models-table td {
-  padding: 9px 8px 9px 0;
-  border-top: 1px solid var(--line);
-  vertical-align: middle;
-}
-.models-table :is(th, td):last-child {
-  padding-right: 0;
-}
-/* The name column takes the slack; figures line up on the right edge. */
-.models-table :is(th, td):nth-child(2) {
-  width: 100%;
-}
-.models-table :is(th, td):nth-child(3),
-.models-table :is(th, td):nth-child(4) {
-  text-align: end;
-  white-space: nowrap;
-}
-.models-table td:nth-child(3),
-.models-table td:nth-child(4) {
-  font-family: var(--mono);
-}
-.models-table :is(th, td):nth-child(3) {
-  padding-right: 24px;
-}
-.models-table td:nth-child(4) {
-  color: var(--secondary);
-}
-/* The model ID is the copy control: the text itself, with an icon that
-   answers the click. */
-.model-id {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  margin-left: -6px;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  text-align: start;
-  transition: background 60ms var(--standard);
-}
-.model-id:hover {
-  background: var(--fill);
-}
-.model-id code {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--mono);
-  font-size: 13px;
-  white-space: nowrap;
-}
-.model-id svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.model-id .icon-copied {
-  display: none;
-}
-.model-id[data-state="copied"] .icon-copy {
-  display: none;
-}
-.model-id[data-state="copied"] .icon-copied {
-  display: block;
-  color: var(--ok-text);
-}
-.model-id[data-state="failed"] .icon-copy {
-  color: var(--bad-text);
-}
-.model-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 3px;
-}
-/* Narrow catalogue: one model per block, ID first, then name and price. */
-@container (max-width: 620px) {
-  .models-table thead {
-    display: none;
-  }
-  .models-table,
-  .models-table tbody {
-    display: block;
-  }
-  .models-table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 12px;
-    padding: 10px 0;
-  }
-  .models-table tr + tr {
-    border-top: 1px solid var(--line);
-  }
-  .models-table td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-  .models-table td:nth-child(1),
-  .models-table td:nth-child(4) {
-    grid-column: 1 / -1;
-  }
-  .model-id code {
-    white-space: normal;
-  }
-  /* Without the header row the token counts need their own label. */
-  .models-table td:nth-child(4) {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    white-space: normal;
-  }
-  .models-table td:nth-child(4)::before {
-    content: attr(data-label);
-    color: var(--muted);
-  }
-}
-
 /* ---------- Settings dialog ---------- */
 /* Header and actions stay put; only the body scrolls on short screens. */
 .settings-dialog {
@@ -1425,6 +1272,9 @@ dialog::backdrop {
   .updated {
     flex: 1;
   }
+  .quota-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .icon-button {
     width: 44px;
     height: 44px;
@@ -1476,14 +1326,6 @@ dialog::backdrop {
   .binding-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
-  }
-  .models-controls {
-    width: 100%;
-  }
-  .models-controls .select-input {
-    flex: 1;
-    min-width: 0;
-    max-width: none;
   }
   .section {
     margin-top: 24px;

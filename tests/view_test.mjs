@@ -228,7 +228,6 @@ const patBodies = [];
 const startBodies = [];
 const pollBodies = [];
 const cancelBodies = [];
-const modelsBodies = [];
 const usageBodies = [];
 const hooks = {};
 let contextHandler = null;
@@ -314,36 +313,6 @@ const defaults = {
     cancelBodies.push(body);
     return cancelResponse ?? { status: "cancelled" };
   },
-  "models/list": (body) => {
-    modelsBodies.push(body);
-    return {
-      status: "success",
-      models: [
-        {
-          id: "qoder/qmodel_a",
-          key: "qmodel_a",
-          name: "Qoder A",
-          is_default: true,
-          is_reasoning: false,
-          price_factor: 1,
-          price: "x1.00 credits",
-          max_input_tokens: 200000,
-          max_output_tokens: 8192,
-        },
-        {
-          id: "qoder/qmodel_b",
-          key: "qmodel_b",
-          name: "Qoder B",
-          is_default: false,
-          is_reasoning: true,
-          price_factor: 2.5,
-          price: "x2.50 credits",
-          max_input_tokens: 128000,
-          max_output_tokens: 4096,
-        },
-      ],
-    };
-  },
 };
 
 const bridge = {
@@ -418,10 +387,9 @@ const source =
 const EXPORTS = `{
   queryUsage, loadProviders, queryProvider, selectProvider, openProvider,
   startPatLogin, startDeviceLogin, submitLogin, cancelLogin, closeLogin, poll, openLogin,
-  openSettings, loadModels, updateBinding,
+  openSettings, updateBinding,
   rowNodes, bindingNodes, strings, resolveLanguage, formatAbsolute, formatRelative,
   get login() { return login; },
-  get modelsState() { return modelsState; },
   get providers() { return providers; },
   get accountRouting() { return accountRouting; },
 }`;
@@ -520,7 +488,6 @@ assert.equal(ids.get("usage-result").children.length, 1);
 assert.match(text("usage-result"), /Monthly/);
 assert.match(text("usage-result"), /60 \/ 100/);
 assert.match(text("usage-result"), /credits/);
-assert.match(text("usage-result"), /已用 40/);
 assert.match(text("usage-result"), /小时后重置/);
 assert.equal(text("plan"), "Pro");
 assert.equal(ids.get("plan").hidden, false);
@@ -673,7 +640,7 @@ hooks["account/usage"] = (body) => {
 const usageBeforeChanged = usageBodies.length;
 await page.queryUsage();
 assert.equal(usageBodies.length - usageBeforeChanged, 3, "the changed account is asked twice");
-assert.match(text("usage-result"), /已用 1/);
+assert.match(text("usage-result"), /99 \/ 100/);
 assert.equal(page.rowNodes.get("qoder-pat").panel.account.account_revision, "pat-2");
 resetHooks();
 
@@ -1220,66 +1187,12 @@ assert.equal(listCalls(), listsBeforeBinding + 1);
 assert.equal(binding.select.value, "", "an ambiguous outcome snaps back to the server state");
 resetHooks();
 
-// ---------- Model catalogue ----------
-
-assert.equal(ids.get("models-load").disabled, false);
-assert.equal(text("models-load"), "获取模型");
-
-ids.get("models-account").value = "qoder-dev";
-await page.loadModels();
-assert.deepEqual({ ...modelsBodies.at(-1) }, { source_id: "qoder-dev" });
-const table = ids.get("models-result").children[0];
-assert.equal(table.tag, "table");
-assert.deepEqual(
-  table.children[0].children[0].children.map((cell) => cell.textContent),
-  ["模型 ID", "名称", "价格", "输入 / 输出 Token"],
-);
-const modelRows = table.children[1].children;
-assert.equal(modelRows.length, 2);
-assert.match(modelRows[0].textContent, /qoder\/qmodel_a/);
-assert.match(modelRows[0].textContent, /Qoder A/);
-assert.match(modelRows[0].textContent, /x1\.00 credits/);
-assert.match(modelRows[0].textContent, /200,000 \/ 8,192/);
-assert.match(modelRows[0].textContent, /默认/);
-assert.match(modelRows[1].textContent, /推理/);
-assert.doesNotMatch(modelRows[1].textContent, /默认/);
-
-const copyIdButton = modelRows[0].children[0].children[0];
-assert.equal(copyIdButton.getAttribute("aria-label"), "复制 ID qoder/qmodel_a");
-await copyIdButton.handlers.click();
-await tick();
-assert.equal(copyCommands.at(-1), "qoder/qmodel_a");
-assert.equal(copyIdButton.getAttribute("data-state"), "copied");
-
-// An unrelated background refresh must not wipe the catalogue or its labels.
-await page.queryUsage();
-assert.equal(ids.get("models-result").children[0], table, "the catalogue table is preserved");
-assert.equal(copyIdButton.getAttribute("data-state"), "copied");
-
-hooks["models/list"] = (body) => {
-  modelsBodies.push(body);
-  throw new Error("models_failed");
-};
-await page.loadModels();
-assert.equal(ids.get("models-error").hidden, false);
-assert.match(text("models-error"), /无法获取 Qoder 模型列表/);
-assert.equal(ids.get("models-result").children.length, 0);
-hooks["models/list"] = (body) => {
-  modelsBodies.push(body);
-  return { status: "success", models: [] };
-};
-await page.loadModels();
-assert.equal(ids.get("models-error").hidden, true);
-assert.match(text("models-result"), /Qoder 未返回该账号可用的模型/);
-resetHooks();
-
 // With no accounts at all the page is the empty state and its two methods.
 const savedAccounts = accounts.splice(0, accounts.length);
 routing = { default_account_id: "", models: [] };
 await page.queryUsage();
 assert.equal(shown("empty-state"), true);
 assert.equal(shown("add-provider"), false);
-assert.equal(shown("models-section"), false);
 assert.equal(shown("bindings-section"), false);
 await click(ids.get("empty-device"));
 assert.equal(ids.get("login-dialog").open, true);
@@ -1297,17 +1210,14 @@ contextHandler({ locale: "en-US" });
 assert.equal(document.documentElement.lang, "en-US");
 assert.equal(document.title, "Qoder accounts");
 assert.equal(text("title"), "Qoder accounts");
-assert.equal(text("models-load"), "Load models");
 assert.equal(ids.get("usage").getAttribute("aria-label"), "Refresh status");
 assert.equal(ids.get("providers").getAttribute("aria-label"), "Qoder accounts");
 contextHandler({ locale: "ru-RU" });
 assert.equal(document.documentElement.lang, "ru-RU");
 assert.equal(text("title"), "Аккаунты Qoder");
-assert.equal(text("models-load"), "Загрузить модели");
 contextHandler({ locale: "ja-JP" });
 assert.equal(document.documentElement.lang, "ja-JP");
 assert.equal(text("title"), "Qoder アカウント");
-assert.equal(text("models-load"), "モデルを取得");
 contextHandler({ locale: "zh-CN" });
 assert.equal(document.documentElement.lang, "zh-CN");
 assert.equal(text("title"), "Qoder 账号");
@@ -1325,7 +1235,6 @@ for (const [locale, key, title] of [
   assert.equal(text("title"), title);
   assert.equal(text("empty-title"), localized.strings[key].emptyTitle);
   assert.equal(text("pat-notice"), localized.strings[key].patNotice);
-  assert.equal(ids.get("models-load").getAttribute("aria-busy"), "false");
   assert.equal(ids.get("usage").getAttribute("aria-label"), localized.strings[key].refresh);
   const date = new Date(2030, 9, 22, 14, 13);
   assert.equal(
@@ -1453,8 +1362,8 @@ assert.deepEqual(quotaCalls, ["p1"]);
 await click(rowMain("p0"));
 assert.equal(panelFor("p0").detail.inert, false);
 assert.equal(panelFor("p1").detail.inert, false);
-assert.match(panelFor("p0").usageResult.textContent, /已用 0/);
-assert.match(panelFor("p1").usageResult.textContent, /已用 10/);
+assert.match(panelFor("p0").usageResult.textContent, /100 \/ 100/);
+assert.match(panelFor("p1").usageResult.textContent, /90 \/ 100/);
 await click(rowMain("p0"));
 quotaCalls.length = 0;
 await multi.queryUsage();
@@ -1590,7 +1499,6 @@ for (const expected of [
   "login_sessions_full",
   "login_sessions_full_user",
   "usage_failed",
-  "models_failed",
 ])
   assert.ok(codes.has(expected), `the backend can return ${expected}`);
 for (const code of codes)
@@ -1652,6 +1560,6 @@ assert.equal(viewBridgePage.rowNodes.size, accounts.length);
 
 console.log(
   "View regressions passed: account list and quota pools, PAT and device sign-in, " +
-    "settings dialog drafts, default account, per-model bindings, model catalogue, " +
+    "settings dialog drafts, default account, per-model bindings, " +
     "locales, independent panels, translation completeness and backend code coverage.",
 );

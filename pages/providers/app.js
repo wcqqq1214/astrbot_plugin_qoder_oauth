@@ -39,16 +39,11 @@ const settingsRouting = {
   fixed: byId("settings-routing-fixed"),
   auto: byId("settings-routing-auto"),
 };
-const modelsAccountSelect = byId("models-account");
-const modelsLoadButton = byId("models-load");
 // Every Qoder Personal Access Token starts with this prefix; see
 // src/qoder/auth.py::pat_is_valid.
 const PAT_PREFIX = "pt-";
 const AUTHORIZE_HOST = "qoder.com";
 const chevronIcon = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
-const copyIcon =
-  '<svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
-const copiedIcon = '<svg class="icon-copied" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>';
 const stateIcons = {
   ok: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.2 12.4l2.6 2.6 5-5.2"/></svg>',
   warn: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.6v5.2M12 16.4h.01"/></svg>',
@@ -122,7 +117,6 @@ const login = {
   listAfter: 0,
 };
 const formPhases = ["idle", "requesting", "timeout", "expired", "cancelled", "failed"];
-const copyTimers = new Map();
 let listRequestSeq = 0;
 let listedSeq = 0;
 // Provider writes. Each source has one promise chain so its updates reach the
@@ -144,10 +138,7 @@ const editableFields = ["name", "enabled", "routing_mode"];
 let settings = null;
 let accountRouting = null;
 let defaultAccountBusy = false;
-// Model catalogue and per-model bindings.
-let modelsSequence = 0;
-let modelsState = { loading: false, error: "", models: null, accountId: null };
-let modelsRenderKey = null;
+// Per-model bindings.
 let bindingsBusy = null;
 const methodSegments = segmentedControl("login-methods", () => login.method, setLoginMethod);
 const routingSegments = segmentedControl(
@@ -191,8 +182,6 @@ function applyLocale(locale) {
     "device-hint": t.deviceHint,
     "copy-url": t.copyUrl,
     "bindings-title": t.bindingsTitle,
-    "models-title": t.modelsTitle,
-    "models-account-label": t.modelsAccountLabel,
   }))
     byId(id).textContent = value;
   closeButton.setAttribute("aria-label", t.close);
@@ -264,12 +253,6 @@ function formatRelative(seconds) {
 function formatAmount(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   return new Intl.NumberFormat(dateLocale, { maximumFractionDigits: 2 }).format(value);
-}
-
-function formatTokens(value) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0
-    ? new Intl.NumberFormat(dateLocale).format(value)
-    : "—";
 }
 
 function element(tag, className, value) {
@@ -472,9 +455,9 @@ function poolNumbers(pool) {
 }
 
 // One cell per credit pool: the pool name and what is left of it on one line,
-// the bar at the true ratio, then what was used and when the pool resets.
+// the bar at the true ratio, then when the pool resets.
 function poolRow(pool) {
-  const { total, used, remaining, share, exhausted } = poolNumbers(pool);
+  const { total, remaining, share, exhausted } = poolNumbers(pool);
   const label = String(pool.name || t.quotaLabel);
   const row = element(
     "div",
@@ -508,10 +491,7 @@ function poolRow(pool) {
   value.append(element("small", "", String(pool.unit || "")));
   const reset = msToSeconds(pool.resets_at_ms);
   const when = [formatRelative(reset), formatAbsolute(reset)].filter(Boolean);
-  const detail = [
-    exhausted ? t.usedUp : share === null ? "" : `${t.used} ${formatAmount(used)}`,
-    ...when,
-  ].filter(Boolean);
+  const detail = [exhausted ? t.usedUp : "", ...when].filter(Boolean);
   row.append(
     element("span", "quota-name", label),
     value,
@@ -745,9 +725,7 @@ function renderProviders() {
   providerList.hidden = empty;
   byId("empty-state").hidden = !empty;
   byId("add-provider").hidden = empty;
-  byId("models-section").hidden = empty;
   renderBindings();
-  renderModelsSection();
   // The login result card reads the saved provider from this list.
   if (login.phase === "success") renderLogin();
   syncSettings();
@@ -1064,7 +1042,7 @@ function renderBindings() {
     const busy = bindingsBusy === model.id;
     node.select.disabled = busy || !providers.length;
     node.select.setAttribute("aria-busy", String(busy));
-    node.select.setAttribute("aria-label", `${model.id} ${t.modelsAccountLabel}`);
+    node.select.setAttribute("aria-label", `${model.id} ${t.accountLabel}`);
     order.push(node.row);
   }
   for (const id of [...bindingNodes.keys()])
@@ -1108,131 +1086,6 @@ async function updateBinding(modelId, accountId) {
     renderBindings();
   }
   if (reconcile) await reloadProviders();
-}
-
-function modelRow(model) {
-  const row = element("tr");
-  const idCell = element("td");
-  const id = String(model.id || "");
-  // The ID is the thing worth taking away, so it is itself the copy button.
-  const copy = element("button", "model-id");
-  copy.type = "button";
-  copy.setAttribute("aria-label", `${t.copyId} ${id}`);
-  copy.setAttribute("title", t.copyId);
-  copy.innerHTML = copyIcon + copiedIcon;
-  copy.append(element("code", "", id));
-  copy.addEventListener("click", () => void copyModelId(model, copy));
-  idCell.append(copy);
-  const nameCell = element("td");
-  nameCell.append(element("span", "", String(model.name || model.key || "")));
-  const tags = [];
-  if (model.is_default) tags.push(element("span", "row-tag default", t.modelsDefaultTag));
-  if (model.is_reasoning) tags.push(element("span", "row-tag", t.modelsReasoningTag));
-  if (tags.length) {
-    const box = element("div", "model-tags");
-    box.append(...tags);
-    nameCell.append(box);
-  }
-  const priceCell = element("td", "", String(model.price || ""));
-  const limitsCell = element(
-    "td",
-    "model-limits",
-    `${formatTokens(model.max_input_tokens)} / ${formatTokens(model.max_output_tokens)}`,
-  );
-  limitsCell.setAttribute("data-label", t.modelsColLimits);
-  row.append(idCell, nameCell, priceCell, limitsCell);
-  return row;
-}
-
-function modelsTable(models) {
-  const table = element("table", "models-table");
-  const head = element("thead");
-  const headRow = element("tr");
-  for (const key of ["modelsColId", "modelsColName", "modelsColPrice", "modelsColLimits"])
-    headRow.append(element("th", "", t[key]));
-  head.append(headRow);
-  const body = element("tbody");
-  for (const model of models) body.append(modelRow(model));
-  table.append(head, body);
-  return table;
-}
-
-function busyMessage(text) {
-  const message = element("p", "muted");
-  const dots = element("span", "quiet-dots");
-  dots.setAttribute("aria-hidden", "true");
-  dots.append(element("i", ""), element("i", ""), element("i", ""));
-  message.append(element("span", "", text), dots);
-  return message;
-}
-
-function renderModelsSection() {
-  fillAccountOptions(modelsAccountSelect, null);
-  const preferred = modelsState.accountId;
-  const fallback = accountRouting?.default_account_id;
-  modelsAccountSelect.value =
-    preferred && providers.some((p) => p.id === preferred)
-      ? preferred
-      : fallback && providers.some((p) => p.id === fallback)
-        ? fallback
-        : providers[0]?.id || "";
-  modelsAccountSelect.disabled = modelsState.loading;
-  modelsLoadButton.disabled = modelsState.loading;
-  modelsLoadButton.setAttribute("aria-busy", String(modelsState.loading));
-  modelsLoadButton.textContent = modelsState.loading ? t.modelsLoading : t.modelsLoad;
-  const errorNode = byId("models-error");
-  errorNode.textContent = messageText(modelsState.error);
-  errorNode.hidden = !modelsState.error;
-  const result = byId("models-result");
-  if (modelsState.loading) {
-    modelsRenderKey = null;
-    result.replaceChildren(busyMessage(t.modelsLoading));
-    return;
-  }
-  if (!modelsState.models) {
-    modelsRenderKey = null;
-    result.replaceChildren();
-    return;
-  }
-  if (!modelsState.models.length) {
-    modelsRenderKey = null;
-    result.replaceChildren(element("p", "muted", t.modelsEmpty));
-    return;
-  }
-  // Keep the rendered table while the catalogue is unchanged, so a "Copied"
-  // label is not wiped by an unrelated background refresh.
-  const key = JSON.stringify([language, modelsState.models]);
-  if (key === modelsRenderKey) return;
-  modelsRenderKey = key;
-  result.replaceChildren(modelsTable(modelsState.models));
-}
-
-async function loadModels() {
-  if (modelsState.loading) return;
-  const accountId = modelsAccountSelect.value || null;
-  const sequence = ++modelsSequence;
-  modelsState = { loading: true, error: "", models: null, accountId };
-  renderModelsSection();
-  try {
-    const result = await bridge.apiPost(
-      "models/list",
-      accountId ? { source_id: accountId } : {},
-    );
-    if (sequence !== modelsSequence) return;
-    modelsState =
-      result?.status === "success" && Array.isArray(result.models)
-        ? { loading: false, error: "", models: result.models, accountId }
-        : { loading: false, error: () => t.saveUnknown, models: null, accountId };
-  } catch (reason) {
-    if (sequence !== modelsSequence) return;
-    modelsState = {
-      loading: false,
-      error: reason?.message || (() => t.modelsFailed),
-      models: null,
-      accountId,
-    };
-  }
-  renderModelsSection();
 }
 
 // ---------- Settings dialog ----------
@@ -1939,41 +1792,6 @@ async function copyText(field) {
   return copied;
 }
 
-// The same synchronous-first strategy for a value that has no input of its
-// own, such as a model ID in the catalogue table.
-async function copyString(value) {
-  if (!value) return false;
-  const previous = document.activeElement;
-  const field = document.createElement("textarea");
-  field.value = value;
-  field.setAttribute("readonly", "");
-  field.style.position = "fixed";
-  field.style.top = "0";
-  field.style.opacity = "0";
-  document.body.append(field);
-  let copied = false;
-  try {
-    field.focus?.({ preventScroll: true });
-    field.select?.();
-    field.setSelectionRange?.(0, value.length);
-    copied = document.execCommand?.("copy") === true;
-  } catch {
-    copied = false;
-  } finally {
-    field.remove?.();
-    if (previous && previous !== field) previous.focus?.({ preventScroll: true });
-  }
-  if (!copied && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(value);
-      copied = true;
-    } catch {
-      copied = false;
-    }
-  }
-  return copied;
-}
-
 async function copyField(field) {
   const sessionId = activeSessionId;
   const copied = await copyText(field);
@@ -1987,20 +1805,6 @@ async function copyField(field) {
     field.select?.();
   }
   copyStatus.textContent = t[login.note] || "";
-}
-
-async function copyModelId(model, button) {
-  const copied = await copyString(String(model?.id || ""));
-  button.setAttribute("data-state", copied ? "copied" : "failed");
-  button.setAttribute("title", copied ? t.copiedShort : t.copyIdFailed);
-  window.clearTimeout(copyTimers.get(button));
-  copyTimers.set(
-    button,
-    window.setTimeout(() => {
-      button.removeAttribute("data-state");
-      button.setAttribute("title", t.copyId);
-    }, 2000),
-  );
 }
 
 // Close after a successful login and reveal the saved account.
@@ -2060,10 +1864,6 @@ patInput.addEventListener("keydown", submitOnEnter);
 byId("add-provider").addEventListener("click", () => openLogin());
 byId("empty-pat").addEventListener("click", () => openLogin(null, "pat"));
 byId("empty-device").addEventListener("click", () => openLogin(null, "device"));
-modelsLoadButton.addEventListener("click", () => void loadModels());
-modelsAccountSelect.addEventListener("change", () => {
-  modelsState = { ...modelsState, accountId: modelsAccountSelect.value || null };
-});
 settingsRouting.fixed.addEventListener("click", () => setSettingsRouting("fixed"));
 settingsRouting.auto.addEventListener("click", () => setSettingsRouting("auto"));
 settingsNameInput.addEventListener("input", () => {
