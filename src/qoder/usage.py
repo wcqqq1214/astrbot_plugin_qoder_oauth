@@ -48,6 +48,10 @@ class QuotaPool:
     total: float
     unit: str = "credits"
     resets_at_ms: int = 0
+    #: When a granted package ends; it does not reset.
+    expires_at_ms: int = 0
+    #: The titles Qoder shows for the pool, by locale; a fixed name has none.
+    titles: dict[str, str] = field(default_factory=dict)
 
     @property
     def remaining(self) -> float:
@@ -104,7 +108,21 @@ def _when_said(value: Any) -> int:
         return 0
 
 
-def _pool(entry: Any, fallback_name: str, until_ms: int) -> QuotaPool | None:
+def _titles(entry: dict[str, Any]) -> dict[str, str]:
+    """The titles Qoder shows for a pool, by locale.
+
+    A dedicated package is named by an internal ID such as ``act-20261203-307``;
+    its ``title`` label carries the name Qoder's own panel shows.
+    """
+    for label in entry.get("displayLabels") or []:
+        if label.get("dimension") == "title":
+            return dict(label.get("valueI18n") or {})
+    return {}
+
+
+def _pool(
+    entry: Any, fallback_name: str, *, resets_at_ms: int = 0, granted: bool = False
+) -> QuotaPool | None:
     """One pool of credits, or ``None`` when the entry names no usable quota."""
     if not isinstance(entry, dict):
         return None
@@ -127,7 +145,11 @@ def _pool(entry: Any, fallback_name: str, until_ms: int) -> QuotaPool | None:
         used=min(float(used), float(total)),
         total=float(total),
         unit=str(unit).strip() if isinstance(unit, str) and unit.strip() else "credits",
-        resets_at_ms=until_ms if fallback_name == "Credits" else 0,
+        resets_at_ms=resets_at_ms,
+        # A granted package is bonus credits: it ends when its own grant
+        # expires and never resets.
+        expires_at_ms=_when_said(entry.get("expiresAt")) if granted else 0,
+        titles=_titles(entry),
     )
 
 
@@ -159,13 +181,17 @@ def parse_usage(envelope: Any) -> Usage:
     until_ms = _when_said(field("expiresAt", "expires_at"))
     pools: list[QuotaPool] = []
     for camel, snake, name in _POOLS:
-        pool = _pool(field(camel, snake), name, until_ms)
+        pool = _pool(
+            field(camel, snake),
+            name,
+            resets_at_ms=until_ms if name == "Credits" else 0,
+        )
         if pool is not None:
             pools.append(pool)
     dedicated = field("dedicatedResourcePackages", "dedicated_resource_packages")
     if isinstance(dedicated, list):
         for entry in dedicated:
-            pool = _pool(entry, "Dedicated credits", 0)
+            pool = _pool(entry, "Dedicated credits", granted=True)
             if pool is not None:
                 pools.append(pool)
     if not pools:

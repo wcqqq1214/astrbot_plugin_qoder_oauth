@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -34,16 +35,24 @@ def _number(value: Any) -> str:
     return f"{int(value)}" if float(value).is_integer() else f"{value:.2f}"
 
 
-def _format_reset(resets_at_ms: Any) -> str:
-    if not isinstance(resets_at_ms, (int, float)) or isinstance(resets_at_ms, bool):
+def _format_when(timestamp: Any, suffix: Callable[[datetime, datetime], str]) -> str:
+    """The localized ``, resets <when>`` or ``, expires <when>`` suffix."""
+    if not isinstance(timestamp, (int, float)) or isinstance(timestamp, bool):
         return ""
-    if resets_at_ms <= 0:
+    if timestamp <= 0:
         return ""
     try:
-        moment = datetime.fromtimestamp(resets_at_ms / 1000, tz=UTC).astimezone()
+        moment = datetime.fromtimestamp(timestamp / 1000, tz=UTC).astimezone()
     except (OSError, OverflowError, ValueError):
         return ""
-    return messages.format_reset(moment, datetime.now(UTC).astimezone())
+    return suffix(moment, datetime.now(UTC).astimezone())
+
+
+def _pool_name(pool: dict[str, Any]) -> str:
+    """The pool's name in the chat language: Qoder's title, else its own name."""
+    titles = pool.get("titles") or {}
+    language = "zh-CN" if messages.language().startswith("zh") else "en-US"
+    return titles.get(language) or pool.get("name") or "Credits"
 
 
 def format_usage(usage: dict[str, Any]) -> str:
@@ -61,13 +70,16 @@ def format_usage(usage: dict[str, Any]) -> str:
         lines.append(
             messages.text(
                 "usage.line",
-                name=pool.get("name") or "Credits",
+                name=_pool_name(pool),
                 used=_number(pool.get("used")),
                 total=_number(pool.get("total")),
                 unit=pool.get("unit") or "credits",
                 remaining=_number(pool.get("remaining")),
             )
-            + _format_reset(pool.get("resets_at_ms"))
+            + (
+                _format_when(pool.get("expires_at_ms"), messages.format_expiry)
+                or _format_when(pool.get("resets_at_ms"), messages.format_reset)
+            )
         )
     if usage.get("exhausted"):
         lines.append(messages.text("usage.exhausted"))

@@ -398,9 +398,7 @@ class StreamingTest(PluginTestCase):
 
     async def test_the_catalogue_lists_routable_models(self) -> None:
         instance = self.make_provider()
-        self.assertEqual(
-            await instance.get_models(), ["qoder/qfmodel", "qoder/qmodel_38max"]
-        )
+        self.assertEqual(await instance.get_models(), ["Qwen3.8-Flash", "Qwen3.8-Max"])
 
 
 class ToolCallTest(PluginTestCase):

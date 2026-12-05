@@ -352,11 +352,13 @@ class UsageTest(unittest.IsolatedAsyncioTestCase):
             [
                 {
                     "name": "Credits",
+                    "titles": {},
                     "used": 100.0,
                     "total": 100.0,
                     "remaining": 0.0,
                     "unit": "credits",
                     "resets_at_ms": 0,
+                    "expires_at_ms": 0,
                 }
             ],
         )
@@ -403,7 +405,24 @@ class CatalogueTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(seen["path"], "/algo/api/v2/model/list")
         self.assertEqual(seen["query"], "Encode=1")
         self.assertTrue(seen["authorization"].startswith("Bearer COSY."))
-        self.assertEqual([model.id for model in models], ["qoder/qfmodel"])
+        self.assertEqual([model.id for model in models], ["Qwen3.8-Flash"])
+
+    async def test_a_display_name_resolves_to_its_catalogue_key(self) -> None:
+        listing = {
+            "chat": [
+                {"key": "qmodel_38max", "display_name": "Qwen3.8-Max", "enable": True}
+            ]
+        }
+        async with client_for(lambda request: json_response(listing)) as client:
+            self.assertEqual(
+                await qoder_client.model_key(client, snapshot(), "Qwen3.8-Max"),
+                "qmodel_38max",
+            )
+            # A name the listing does not show is a key itself.
+            self.assertEqual(
+                await qoder_client.model_key(client, snapshot(), "qoder/qfmodel"),
+                "qfmodel",
+            )
 
     async def test_an_account_without_an_identity_is_rejected_before_the_call(
         self,
@@ -585,13 +604,6 @@ class StreamChatTest(unittest.IsolatedAsyncioTestCase):
 
 
 class HelperTest(unittest.TestCase):
-    def test_model_names_map_to_catalogue_keys(self) -> None:
-        self.assertEqual(qoder_client.model_key("qoder/qmodel_38max"), "qmodel_38max")
-        self.assertEqual(qoder_client.model_key("Qoder/qmodel_38max"), "qmodel_38max")
-        self.assertEqual(qoder_client.model_key("  qmodel_38max "), "qmodel_38max")
-        self.assertEqual(qoder_client.model_key(""), "qfmodel")
-        self.assertEqual(qoder_client.model_key("qoder/"), "qfmodel")
-
     def test_the_chat_url_keeps_the_query(self) -> None:
         self.assertEqual(
             qoder_client.chat_url("https://example.test/"),

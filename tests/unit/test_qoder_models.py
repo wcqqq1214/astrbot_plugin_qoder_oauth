@@ -27,7 +27,7 @@ class ParseModelsTest(unittest.TestCase):
     def test_keeps_enabled_routable_models(self) -> None:
         parsed = models.parse_models(LISTING)
         self.assertEqual([model.key for model in parsed], ["qfmodel", "qmodel_38max"])
-        self.assertEqual(parsed[0].id, "qoder/qfmodel")
+        self.assertEqual(parsed[0].id, "Qwen3.8-Flash")
 
     def test_the_app_scene_comes_first_and_keeps_chat_only_models(self) -> None:
         parsed = models.parse_models(
@@ -68,9 +68,6 @@ class ParseModelsTest(unittest.TestCase):
         self.assertFalse(models.is_routable_model("auto"))
         self.assertFalse(models.is_routable_model("default"))
         self.assertTrue(models.is_routable_model("qfmodel"))
-
-    def test_id_format(self) -> None:
-        self.assertEqual(models.ModelInfo(key="  qfmodel  ").id, "qoder/qfmodel")
 
     def test_url(self) -> None:
         url = models.build_models_url("https://api3.qoder.sh")

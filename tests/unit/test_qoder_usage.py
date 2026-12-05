@@ -83,6 +83,42 @@ class ParseUsageTest(unittest.TestCase):
         # One pool still has credits, so the account is not out of them.
         self.assertFalse(parsed.exhausted)
 
+    def test_a_dedicated_package_carries_its_title_and_expiry(self) -> None:
+        parsed = usage.parse_usage(
+            envelope(
+                expiresAt=1798819200000,
+                dedicatedResourcePackages=[
+                    {
+                        "name": "act-20261203-307",
+                        "total": 10000,
+                        "used": 0,
+                        "expiresAt": 1796659139000,
+                        "displayLabels": [
+                            {
+                                "dimension": "description",
+                                "valueI18n": {"zh-CN": "SOTA 专属积分：…"},
+                            },
+                            {
+                                "dimension": "title",
+                                "valueI18n": {
+                                    "en-US": "SOTA Exclusive Credits",
+                                    "zh-CN": "SOTA 专属积分",
+                                },
+                            },
+                        ],
+                    }
+                ],
+            )
+        )
+        pool = parsed.pools[0]
+        self.assertEqual(pool.name, "act-20261203-307")
+        self.assertEqual(
+            pool.titles,
+            {"en-US": "SOTA Exclusive Credits", "zh-CN": "SOTA 专属积分"},
+        )
+        self.assertEqual(pool.expires_at_ms, 1796659139000)
+        self.assertEqual(pool.resets_at_ms, 0)
+
     def test_an_account_out_of_every_pool_is_exhausted(self) -> None:
         parsed = usage.parse_usage(
             envelope(

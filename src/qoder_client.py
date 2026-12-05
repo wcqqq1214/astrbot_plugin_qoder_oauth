@@ -81,18 +81,34 @@ def user_for(snapshot: CredentialSnapshot) -> cosy.QoderUser:
         ) from exc
 
 
-def model_key(model: str) -> str:
-    """The catalogue key an AstrBot model name names.
+#: Catalogue keys by the display name an AstrBot model ID uses; filled on first use.
+_MODEL_KEYS: dict[str, str] = {}
 
-    Catalogue keys are opaque (``qmodel_38max``), so AstrBot model IDs carry a
-    ``qoder/`` prefix to stay recognisable. A name without the prefix is taken
-    as the key itself.
-    """
+
+def model_name(model: str) -> str:
+    """The name an AstrBot model ID names, without the legacy ``qoder/`` prefix."""
     name = (model or "").strip()
     prefix = f"{PROVIDER_KEY}/"
     if name.lower().startswith(prefix):
         name = name[len(prefix) :]
     return name or DEFAULT_MODEL_KEY
+
+
+async def model_key(
+    client: httpx.AsyncClient, snapshot: CredentialSnapshot, model: str
+) -> str:
+    """The catalogue key an AstrBot model ID names.
+
+    AstrBot model IDs are the names Qoder shows (``MiniMax-M4``); the keys they
+    stand for are opaque (``mmodel_latest``). A name the listing does not show
+    is a key itself, so an ID written as a key keeps working.
+    """
+    name = model_name(model)
+    if name not in _MODEL_KEYS:
+        catalogue = await fetch_models(snapshot, client=client)
+        _MODEL_KEYS.update({entry.display_name: entry.key for entry in catalogue})
+        _MODEL_KEYS.setdefault(name, name)
+    return _MODEL_KEYS[name]
 
 
 def chat_url(base_url: str = API_HOST) -> str:
@@ -281,11 +297,13 @@ def usage_to_dict(reading: quota.Usage) -> dict[str, Any]:
         "pools": [
             {
                 "name": pool.name,
+                "titles": dict(pool.titles),
                 "used": pool.used,
                 "total": pool.total,
                 "remaining": pool.remaining,
                 "unit": pool.unit,
                 "resets_at_ms": pool.resets_at_ms,
+                "expires_at_ms": pool.expires_at_ms,
             }
             for pool in reading.pools
         ],

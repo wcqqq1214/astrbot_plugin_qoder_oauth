@@ -240,14 +240,14 @@ function formatAbsolute(seconds) {
   return `${day} ${time}`;
 }
 
-function formatRelative(seconds) {
+function formatRelative(seconds, words = { soon: t.soon, in: t.resetIn }) {
   if (seconds === null) return "";
   const diff = seconds - Date.now() / 1000;
   if (!Number.isFinite(diff)) return "";
-  if (diff <= 60) return t.soon;
-  if (diff < 3600) return t.resetIn(Math.ceil(diff / 60), "m");
-  if (diff < 36 * 3600) return t.resetIn(Math.round(diff / 3600), "h");
-  return t.resetIn(Math.round(diff / 86400), "d");
+  if (diff <= 60) return words.soon;
+  if (diff < 3600) return words.in(Math.ceil(diff / 60), "m");
+  if (diff < 36 * 3600) return words.in(Math.round(diff / 3600), "h");
+  return words.in(Math.round(diff / 86400), "d");
 }
 
 function formatAmount(value) {
@@ -454,11 +454,17 @@ function poolNumbers(pool) {
   return { total, used, remaining, share, exhausted };
 }
 
+// Qoder names a dedicated package by an internal ID; its title is the name to show.
+function poolName(pool) {
+  const titles = pool.titles || {};
+  return String(titles[language === "zh" ? "zh-CN" : "en-US"] || pool.name || t.quotaLabel);
+}
+
 // One cell per credit pool: the pool name and what is left of it on one line,
-// the bar at the true ratio, then when the pool resets.
+// the bar at the true ratio, then when the pool resets or expires.
 function poolRow(pool) {
   const { total, remaining, share, exhausted } = poolNumbers(pool);
-  const label = String(pool.name || t.quotaLabel);
+  const label = poolName(pool);
   const row = element(
     "div",
     "quota-row" +
@@ -489,8 +495,13 @@ function poolRow(pool) {
     share === null ? "—" : `${formatAmount(remaining)} / ${formatAmount(total)}`,
   );
   value.append(element("small", "", String(pool.unit || "")));
+  // A granted package is bonus credits: it expires. The plan's window resets.
   const reset = msToSeconds(pool.resets_at_ms);
-  const when = [formatRelative(reset), formatAbsolute(reset)].filter(Boolean);
+  const expiry = msToSeconds(pool.expires_at_ms);
+  const when =
+    expiry !== null
+      ? [formatRelative(expiry, { soon: t.expireSoon, in: t.expireIn }), formatAbsolute(expiry)]
+      : [formatRelative(reset), formatAbsolute(reset)].filter(Boolean);
   const detail = [exhausted ? t.usedUp : "", ...when].filter(Boolean);
   row.append(
     element("span", "quota-name", label),

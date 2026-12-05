@@ -8,6 +8,9 @@ hard-coded list. Ported from CLIProxyAPI
 The ``app`` scene is what the chat endpoint serves: its request names the
 ``app`` session type. A ``chat`` model the app scene no longer lists follows
 the last model the two scenes share, so a model picked before stays listed.
+
+AstrBot knows a model by the name Qoder shows (``MiniMax-M4``); the catalogue
+key behind it (``mmodel_latest``) is what a request has to name.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from typing import Any
 
 import httpx
 
-from .constants import API_HOST, MODEL_LIST_PATH, NON_ROUTABLE_MODEL_KEYS, PROVIDER_KEY
+from .constants import API_HOST, MODEL_LIST_PATH, NON_ROUTABLE_MODEL_KEYS
 from .cosy import QoderUser, build_headers
 from .errors import QoderError, raise_for_status
 
@@ -30,11 +33,12 @@ class ModelInfo:
     """One model of the listing."""
 
     key: str
+    display_name: str
 
     @property
     def id(self) -> str:
-        """The model id AstrBot sees, e.g. ``qoder/qfmodel``."""
-        return f"{PROVIDER_KEY}/{self.key.strip()}"
+        """The model id AstrBot sees: the name Qoder shows, e.g. ``MiniMax-M4``."""
+        return self.display_name
 
 
 def build_models_url(base_url: str = API_HOST) -> str:
@@ -91,7 +95,10 @@ def parse_models(body: Any) -> list[ModelInfo]:
         raise QoderError("Qoder's model listing is not a JSON object.")
     models: list[ModelInfo] = []
     for entry in _scene_models(body):
-        model = ModelInfo(key=str(entry.get("key") or ""))
+        model = ModelInfo(
+            key=str(entry.get("key") or ""),
+            display_name=str(entry.get("display_name") or ""),
+        )
         if entry.get("enable") and is_routable_model(model.key):
             models.append(model)
     return models

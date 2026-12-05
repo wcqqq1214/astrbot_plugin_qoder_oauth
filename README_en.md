@@ -67,7 +67,7 @@ Administrators can also sign in from a **private chat** with `/qoder_login`; see
 2. Click **Fetch model list**. The plugin reads the models the account can use from Qoder and shows them under **Available models**; click a model to add it.
 3. To pin a model to one account, choose it in the model's **bound account** field; leave it empty to follow the default account.
 
-The plugin owns the `qoder/` prefix, which keeps the source recognisable. When the catalogue cannot be read, the plugin falls back to `qoder/qfmodel`.
+Model IDs are the names Qoder shows (for example `MiniMax-M4`); the plugin maps each one to Qoder's internal catalogue key. When the catalogue cannot be read, the plugin falls back to `qoder/qfmodel`.
 
 ## Accounts and quotas
 

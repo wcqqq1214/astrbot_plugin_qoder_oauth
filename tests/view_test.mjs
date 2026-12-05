@@ -204,12 +204,13 @@ const usageFor = {
       until_ms: 0,
       pools: [
         {
-          name: "Monthly",
+          name: "act-20261203-307",
+          titles: { "en-US": "SOTA Exclusive Credits", "zh-CN": "SOTA 专属积分" },
           used: 40,
           total: 100,
           remaining: 60,
           unit: "credits",
-          resets_at_ms: Date.now() + 7200_000,
+          expires_at_ms: Date.now() + 7200_000,
         },
       ],
     },
@@ -485,10 +486,10 @@ await page.queryUsage();
 await page.openProvider("qoder-pat");
 assert.equal(usageBodies.at(-1).source_id, "qoder-pat");
 assert.equal(ids.get("usage-result").children.length, 1);
-assert.match(text("usage-result"), /Monthly/);
+assert.match(text("usage-result"), /SOTA 专属积分/);
 assert.match(text("usage-result"), /60 \/ 100/);
 assert.match(text("usage-result"), /credits/);
-assert.match(text("usage-result"), /小时后重置/);
+assert.match(text("usage-result"), /小时后到期/);
 assert.equal(text("plan"), "Pro");
 assert.equal(ids.get("plan").hidden, false);
 assert.equal(ids.get("quota-policy").hidden, true);

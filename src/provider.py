@@ -473,7 +473,6 @@ class ProviderQoder(Provider):
         attempts = 0
         max_attempts = _attempt_limit(request_max_retries)
         model = self._effective_model(base_payload.get("model"))
-        model_key = qoder_client.model_key(model)
 
         def guard() -> None:
             current = coordinator.ensure_inference_available(source_id)
@@ -501,6 +500,7 @@ class ProviderQoder(Provider):
                 guard()
                 attempts += 1
                 async with self._account_client(snapshot) as client:
+                    model_key = await qoder_client.model_key(client, snapshot, model)
                     chunks: list[bytes] = []
                     async for chunk in qoder_client.stream_chat(
                         client,

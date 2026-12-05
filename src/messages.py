@@ -47,6 +47,7 @@ _CATALOGUE: dict[str, dict[str, str]] = {
         "usage.plan": "套餐：{plan}",
         "usage.line": "· {name}：已用 {used} / {total} {unit}，剩余 {remaining}",
         "usage.reset": "，重置 {when}",
+        "usage.expires": "，到期 {when}",
         "usage.exhausted": "状态：额度已用尽，等待重置。",
         "usage.enterprise": "当前账号为企业版，接口未返回额度池。",
         "usage.cooldown": "Qoder 账号额度冷却中{reset}。",
@@ -110,6 +111,7 @@ _CATALOGUE: dict[str, dict[str, str]] = {
         "usage.plan": "Plan: {plan}",
         "usage.line": "· {name}: {used} / {total} {unit} used, {remaining} left",
         "usage.reset": ", resets {when}",
+        "usage.expires": ", expires {when}",
         "usage.exhausted": "Status: quota used up, waiting for reset.",
         "usage.enterprise": "This is an enterprise account; the endpoint reports no credit pools.",
         "usage.cooldown": "The Qoder account's quota is cooling down{reset}.",
@@ -173,6 +175,7 @@ _CATALOGUE: dict[str, dict[str, str]] = {
         "usage.plan": "Тариф: {plan}",
         "usage.line": "· {name}: использовано {used} / {total} {unit}, осталось {remaining}",
         "usage.reset": ", сброс {when}",
+        "usage.expires": ", истекает {when}",
         "usage.exhausted": "Статус: лимит исчерпан, ожидание сброса.",
         "usage.enterprise": "Это корпоративный аккаунт; сервис не сообщает пулы лимитов.",
         "usage.cooldown": "Лимит аккаунта Qoder восстанавливается{reset}.",
@@ -236,6 +239,7 @@ _CATALOGUE: dict[str, dict[str, str]] = {
         "usage.plan": "プラン：{plan}",
         "usage.line": "・{name}：使用 {used} / {total} {unit}、残り {remaining}",
         "usage.reset": "、{when} にリセット",
+        "usage.expires": "、{when} に期限切れ",
         "usage.exhausted": "状態：利用上限に達しました。リセット待ちです。",
         "usage.enterprise": "このアカウントは法人版のため、利用枠プールは返されません。",
         "usage.cooldown": "Qoder アカウントの利用枠はクールダウン中です{reset}。",
@@ -404,6 +408,13 @@ def format_datetime(moment: datetime, now: datetime, *, lang: str | None = None)
 def format_reset(moment: datetime, now: datetime, *, lang: str | None = None) -> str:
     """The localized ``, resets <when>`` suffix for a reset timestamp."""
     return text("usage.reset", lang=lang, when=format_datetime(moment, now, lang=lang))
+
+
+def format_expiry(moment: datetime, now: datetime, *, lang: str | None = None) -> str:
+    """The localized ``, expires <when>`` suffix for an expiry timestamp."""
+    return text(
+        "usage.expires", lang=lang, when=format_datetime(moment, now, lang=lang)
+    )
 
 
 def format_cooldown(cooldown_until: float | None, *, lang: str | None = None) -> str:
