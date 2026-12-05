@@ -33,7 +33,6 @@ files = [
     "src/messages.py",
     "src/provider_registry.py",
     "src/provider_routing.py",
-    "src/qoder_client.py",
     "src/transport_pool.py",
 ]
 follow_imports = "skip"

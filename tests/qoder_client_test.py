@@ -1,4 +1,9 @@
-"""Account-scoped operations on top of the protocol layer, against mock transports."""
+"""Account-scoped operations on top of the protocol layer, against mock transports.
+
+Run with the AstrBot checkout interpreter, through
+``tests/run_integration_tests.py``: the module under test imports AstrBot's
+logger.
+"""
 
 from __future__ import annotations
 
@@ -8,27 +13,30 @@ from collections.abc import Callable
 from typing import Any, ClassVar
 
 import httpx
-
-from src import qoder_client
-from src.credential_store import (
+from astrbot_plugin_qoder_oauth.src import qoder_client
+from astrbot_plugin_qoder_oauth.src.credential_store import (
     DEVICE,
     PAT,
     CredentialSchemaError,
     CredentialSnapshot,
     ReauthenticationRequiredError,
 )
-from src.qoder import auth, codec, models, protocol, usage
-from src.qoder.constants import API_HOST, OPENAPI_HOST, WEB_HOST
-from src.qoder.errors import (
+from astrbot_plugin_qoder_oauth.src.qoder import auth, codec, models, protocol, usage
+from astrbot_plugin_qoder_oauth.src.qoder.constants import (
+    API_HOST,
+    OPENAPI_HOST,
+    WEB_HOST,
+)
+from astrbot_plugin_qoder_oauth.src.qoder.errors import (
     QoderAuthError,
     QoderHTTPError,
     QoderPlanError,
     QoderQuotaError,
     UnknownModelError,
 )
-from src.qoder.models import ModelInfo
-from tests.unit.support import FAR
+from astrbot_plugin_qoder_oauth.src.qoder.models import ModelInfo
 
+FAR = 4_000_000_000
 MACHINE = "11111111-2222-4333-8444-555555555555"
 JOB_TOKEN = {"token": "jt-new", "refresh_token": "jrt-new", "expires_in": 3_600_000}
 IDENTITY = {"id": "u-1", "email": "a@example.com", "name": "A"}
@@ -743,7 +751,3 @@ class HelperTest(unittest.TestCase):
         )
         pools = qoder_client.usage_to_dict(usage.Usage(pools=(spent, left)))["pools"]
         self.assertEqual([pool["expires_at_ms"] for pool in pools], [0, 1796659139000])
-
-
-if __name__ == "__main__":
-    unittest.main()

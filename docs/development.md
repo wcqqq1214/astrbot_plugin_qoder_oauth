@@ -7,7 +7,7 @@
 - `runtime.py`: shared configuration, compatibility validation and credential coordinator setup.
 - `provider.py`: AstrBot provider adapter, retry handling, account routing and stream orchestration.
 - `qoder/`: the framework-free protocol layer ported from CLIProxyAPI — `auth.py` (PAT exchange, PKCE device flow, token refresh), `cosy.py` (request signing), `codec.py` (body codec), `protocol.py` (chat body, SSE translation, tool calls), `models.py` (catalogue), `usage.py` (quota), `errors.py` (status-code errors) and `constants.py`.
-- `qoder_client.py`: account-scoped operations on the protocol layer (sign-in, refresh, quota, catalogue, chat stream). Takes an `httpx.AsyncClient` or creates one, so it runs without AstrBot.
+- `qoder_client.py`: account-scoped operations on the protocol layer (sign-in, refresh, quota, catalogue, chat stream). Takes an `httpx.AsyncClient` or creates one; it imports AstrBot's logger, so its tests run with the integration suite.
 - `credential_store.py`, `credential_seal.py`, `provider_registry.py`, `provider_routing.py`: credential coordination, Fernet sealing, account registry and migration, routing budgets and safe failures.
 - `transport_pool.py`: per-account HTTP client reuse.
 - `source_editor.py`, `model_editor.py`: the AstrBot source-write guard and the model account selector hook.
@@ -41,7 +41,7 @@ Run the integration suite with a local AstrBot checkout's virtualenv:
 /path/to/AstrBot/.venv/bin/python tests/run_integration_tests.py
 ```
 
-The integration runner creates its own working directory, so it never reads or writes an installed AstrBot's `data/` directory. It drives the provider, the login flows, routing and the quota command against a real `AstrBotConfig` with a mocked Qoder server. No test uses a real account or a real credential.
+The integration runner creates its own working directory, so it never reads or writes an installed AstrBot's `data/` directory. It drives the provider, the login flows, routing and the quota command against a real `AstrBotConfig` with a mocked Qoder server, and also runs the account-layer regressions in `tests/qoder_client_test.py`. No test uses a real account or a real credential.
 
 ## AstrBot compatibility guard
 

@@ -1,4 +1,5 @@
-"""End-to-end checks of the plugin against a real AstrBot checkout.
+"""End-to-end checks of the plugin, and the account layer's regressions, against
+a real AstrBot checkout.
 
 Run with AstrBot's own interpreter from anywhere; the script creates an
 isolated working directory so it never touches an installed AstrBot's data:
@@ -56,6 +57,7 @@ from astrbot_plugin_qoder_oauth.src.provider_routing import (
 )
 from astrbot_plugin_qoder_oauth.src.qoder import codec, protocol
 from astrbot_plugin_qoder_oauth.src.qoder.errors import QoderPlanError
+from astrbot_plugin_qoder_oauth.tests import qoder_client_test
 
 PT = runtime.PROVIDER_TYPE
 MODEL_ID = "qoder/qfmodel"
@@ -993,6 +995,12 @@ class LoginTest(PluginTestCase):
         self.assertEqual(session.status, login.LoginStatus.ERROR)
         self.assertEqual(session.error, "account_mismatch")
         self.assertEqual(self.coordinator.read_snapshot(source_id).job_token, "jt-test")
+
+
+def load_tests(loader, tests, pattern):
+    """Run the account-layer regressions alongside the end-to-end checks."""
+    tests.addTests(loader.loadTestsFromModule(qoder_client_test))
+    return tests
 
 
 if __name__ == "__main__":

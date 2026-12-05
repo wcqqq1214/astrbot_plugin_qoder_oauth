@@ -1,21 +1,22 @@
 """Account-scoped Qoder operations built on the protocol layer.
 
-Everything here is framework-free: the functions take an ``httpx.AsyncClient``
-or create one for the call, so the plugin's account layer, its login flows and
-its unit tests all share the same code. The AstrBot provider hands in a pooled
-client per account; control-plane calls create a short-lived one.
+The functions take an ``httpx.AsyncClient`` or create one for the call, so the
+plugin's account layer and its login flows share the same code. The AstrBot
+provider hands in a pooled client per account; control-plane calls create a
+short-lived one. The protocol layer under ``qoder/`` stays framework-free;
+this module logs through AstrBot's logger.
 """
 
 from __future__ import annotations
 
 import asyncio
-import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any, NamedTuple
 
 import httpx
+from astrbot.api import logger
 
 from .credential_store import (
     DEVICE,
@@ -40,8 +41,6 @@ from .qoder.errors import (
     UnknownModelError,
     raise_for_status,
 )
-
-logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT = httpx.Timeout(30.0)
 _CONNECT_TIMEOUT = 20.0
