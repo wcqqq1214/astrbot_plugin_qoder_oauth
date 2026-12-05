@@ -137,8 +137,6 @@ const constants = read("src/qoder/constants.py");
 const webHost = constants.match(/^WEB_HOST = "([^"]+)"/m)?.[1];
 const patPath = constants.match(/^PAT_MANAGE_URL = f"\{WEB_HOST\}([^"]+)"/m)?.[1];
 assert.ok(webHost && patPath, "constants.py defines WEB_HOST and PAT_MANAGE_URL");
-assert.match(html, new RegExp(`id="pat-manage"[\\s\\S]*?href="${webHost}${patPath}"`));
-assert.match(html, /id="pat-manage"[\s\S]*?target="_blank"[\s\S]*?rel="noopener noreferrer"/);
 
 // Every element app.js looks up by ID must exist in the markup.
 const ids = new Map(
@@ -239,7 +237,6 @@ let revision = 0;
 let pollResolve = null;
 let pollReject = null;
 let cancelResponse = null;
-const opened = [];
 
 const defaults = {
   "providers/list": () => ({
@@ -407,10 +404,6 @@ const window = {
     return 1;
   },
   clearTimeout() {},
-  open: (url, target, features) => {
-    opened.push({ url, target, features });
-    return {};
-  },
 };
 
 // The page is an ES module importing its translations. The harness evaluates
@@ -692,7 +685,7 @@ accounts[0].status = "ready";
 
 // ---------- PAT sign-in ----------
 
-assert.equal(text("pat-manage"), "前往 qoder.com 创建或吊销令牌");
+assert.match(text("pat-manage"), new RegExp(`${webHost}${patPath}`));
 assert.match(text("pat-notice"), /删除任何包含令牌的聊天消息/);
 
 page.openLogin();
@@ -794,14 +787,9 @@ ids.get("login-name").value = "   ";
 const deviceLogin = page.startDeviceLogin();
 await tick();
 assert.deepEqual({ ...startBodies.at(-1) }, {}, "an empty name lets the server choose one");
-assert.equal(opened.at(-1).url, "https://qoder.com/device?nonce=abc");
-assert.equal(opened.at(-1).target, "_blank");
-assert.match(opened.at(-1).features, /noopener/);
 assert.ok(shown("device-panel"));
 assert.equal(ids.get("verify-url").value, "https://qoder.com/device?nonce=abc");
-assert.equal(ids.get("open-verify").getAttribute("href"), "https://qoder.com/device?nonce=abc");
-assert.equal(text("open-verify"), "打开授权页面");
-assert.equal(text("device-hint"), "在新标签页打开链接并确认授权，本页会自动等待 Qoder 返回结果。");
+assert.equal(text("device-hint"), "复制链接到浏览器打开并确认授权，本页会自动等待 Qoder 返回结果。");
 assert.match(text("status"), /等待授权/);
 assert.equal(ids.get("status-dots").hidden, false);
 assert.ok(shown("cancel") && !shown("start") && !shown("done"));
@@ -940,7 +928,7 @@ cancelResponse = null;
 await page.closeLogin();
 assert.equal(ids.get("login-dialog").open, false);
 
-// An unsafe authorization URL is never displayed, linked or opened.
+// An unsafe authorization URL is never displayed.
 for (const unsafe of [
   "javascript:alert(1)",
   "https://evil.example/device?nonce=abc",
@@ -957,13 +945,6 @@ for (const unsafe of [
   await tick();
   assert.equal(ids.get("verify-url").value, "", unsafe);
   assert.equal(shown("verify-row"), false, unsafe);
-  assert.equal(ids.get("open-verify").hidden, true, unsafe);
-  assert.equal(ids.get("open-verify").getAttribute("href"), null, unsafe);
-  assert.equal(
-    opened.at(-1).url,
-    "https://qoder.com/device?nonce=abc",
-    `no unsafe tab is opened for ${unsafe}`,
-  );
   cancelResponse = { status: "cancelled" };
   await page.cancelLogin();
   cancelResponse = null;

@@ -21,7 +21,6 @@ const statusDetail = byId("status-detail");
 const savedProvider = byId("saved-provider");
 const doneButton = byId("done");
 const verifyUrl = byId("verify-url");
-const openVerify = byId("open-verify");
 const copyUrlButton = byId("copy-url");
 const copyStatus = byId("copy-status");
 const status = byId("status");
@@ -190,7 +189,6 @@ function applyLocale(locale) {
     "pat-manage": t.patManageLink,
     "pat-notice": t.patNotice,
     "device-hint": t.deviceHint,
-    "open-verify": t.openAuthorize,
     "copy-url": t.copyUrl,
     "bindings-title": t.bindingsTitle,
     "models-title": t.modelsTitle,
@@ -1546,7 +1544,7 @@ bridge.onContext?.((next) => {
 });
 
 // The authorization link comes from the plugin, which only ever builds it on
-// Qoder's own site. Anything else is refused before a tab is opened.
+// Qoder's own site. Anything else is refused before it is shown.
 function safeAuthorizeUrl(value) {
   try {
     const url = new URL(String(value || ""));
@@ -1641,9 +1639,6 @@ function paintLogin() {
   const url = showDevice ? safeAuthorizeUrl(login.url) : "";
   verifyUrl.value = url;
   byId("verify-row").hidden = !url;
-  openVerify.hidden = !url;
-  if (url) openVerify.setAttribute("href", url);
-  else openVerify.removeAttribute("href");
   copyStatus.textContent = showDevice ? t[login.note] || "" : "";
 
   const state = loginStateView();
@@ -1695,7 +1690,6 @@ function focusLoginAction() {
     !node || node.hidden || node.disabled || Boolean(node.closest?.("[hidden]"));
   if (active && active !== document.body && !unusable(active)) return;
   const next = [
-    !devicePanel.hidden && openVerify,
     !devicePanel.hidden && copyUrlButton,
     doneButton,
     startButton,
@@ -1811,17 +1805,6 @@ async function poll(sessionId, intervalSeconds) {
   }
 }
 
-// Qoder's device flow authorizes in a browser tab; there is no code to type.
-function openAuthorize(value) {
-  const url = safeAuthorizeUrl(value);
-  if (!url) return false;
-  try {
-    return Boolean(window.open?.(url, "_blank", "noopener,noreferrer"));
-  } catch {
-    return false;
-  }
-}
-
 async function startDeviceLogin() {
   if (login.phase === "requesting" || cancelling) return;
   if (activeSessionId && login.saving) {
@@ -1858,7 +1841,6 @@ async function startDeviceLogin() {
       url: result.authorize_url,
     });
     renderLogin();
-    openAuthorize(result.authorize_url);
     await poll(result.session_id, devicePollSeconds);
   } catch (reason) {
     failLogin(reason?.message || (() => t.failedLogin), false);

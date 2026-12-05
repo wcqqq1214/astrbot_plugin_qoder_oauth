@@ -105,15 +105,7 @@
               aria-describedby="pat-hint"
             />
             <p id="pat-hint" class="field-hint"></p>
-            <!-- Mirrors src/qoder/constants.py PAT_MANAGE_URL. -->
-            <p class="field-hint">
-              <a
-                id="pat-manage"
-                href="https://qoder.com/account/integrations"
-                target="_blank"
-                rel="noopener noreferrer"
-              ></a>
-            </p>
+            <p id="pat-manage" class="field-hint"></p>
           </div>
           <p id="pat-notice" class="pat-notice"></p>
         </div>
@@ -123,11 +115,8 @@
           <p id="device-hint" class="device-hint"></p>
           <div id="verify-row" class="link-row">
             <input id="verify-url" type="text" readonly spellcheck="false" aria-label="Qoder authorization link" />
-            <button id="copy-url" class="link-button" type="button">Copy authorization link</button>
+            <button id="copy-url" class="button primary small" type="button">Copy authorization link</button>
           </div>
-          <p class="device-actions">
-            <a id="open-verify" class="button small" target="_blank" rel="noopener noreferrer" hidden></a>
-          </p>
           <p id="copy-status" class="copy-status" role="status"></p>
         </section>
 

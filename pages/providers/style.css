@@ -726,10 +726,6 @@ dialog::backdrop {
   font-size: 13px;
   color: var(--secondary);
 }
-.device-actions {
-  display: flex;
-  justify-content: flex-start;
-}
 .link-row {
   display: flex;
   align-items: center;
@@ -759,23 +755,6 @@ dialog::backdrop {
   font-family: var(--mono);
   font-size: 12px;
   text-overflow: ellipsis;
-}
-.link-row .link-button {
-  flex-shrink: 0;
-  height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--primary-strong);
-  font-size: 13px;
-  transition: background 60ms var(--standard);
-}
-.link-row .link-button:hover {
-  background: var(--fill);
-}
-.link-row .link-button:focus-visible {
-  outline-offset: 0;
 }
 /* The line is always there, so a copy result never changes the height. */
 .copy-status {
