@@ -32,7 +32,6 @@ from .constants import (
     BUSINESS_NAME,
     BUSINESS_PRODUCT,
     COSY_VERSION,
-    DEFAULT_MODEL_KEY,
     SESSION_TYPE,
     SYSTEM_PROMPT,
     TASK_ID,
@@ -44,6 +43,7 @@ from .errors import (
     is_login_expired,
     raise_for_status,
 )
+from .models import ModelInfo
 
 TOOL_CALL_OPEN = "<tool_call>"
 TOOL_CALL_CLOSE = "</tool_call>"
@@ -52,9 +52,6 @@ _FUNCTION_RE = re.compile(r"<function=([^>]+)>(.*?)</function>", re.DOTALL)
 _PARAMETER_RE = re.compile(r"<parameter=([^>]+)>(.*?)</parameter>", re.DOTALL)
 
 _DEFAULT_MAX_TOKENS = 32000
-_DEFAULT_CONTEXT_LENGTH = 200000
-_DEFAULT_REASONING_EFFORT = "medium"
-_DEFAULT_DISPLAY_NAME = "Qwen3.8-Flash"
 
 _STRUCTURED_OUTPUT = "structured_output"
 
@@ -196,20 +193,19 @@ def _tool_instruction(tools: list[Any], tool_choice: Any) -> str:
     return instruction
 
 
-def build_chat_body(
-    payload: dict[str, Any],
-    *,
-    model_key: str = DEFAULT_MODEL_KEY,
-    model_display_name: str = "",
-) -> bytes:
+def build_chat_body(payload: dict[str, Any], *, model: ModelInfo) -> bytes:
     """The plaintext request body for ``agent_chat_generation``.
 
     ``payload`` is an OpenAI-style chat request: ``messages``, and optionally
     ``model``, ``tools``, ``tool_choice``, ``max_tokens`` /
     ``max_completion_tokens``, ``context_length``, ``reasoning_effort`` and
     ``enable_thinking``.
+
+    ``model`` is the catalogue entry the caller selected. Its key routes and
+    bills the call; its context window, thinking effort and vision flag are
+    what Qoder's own client declares for that model. A payload field overrides
+    the catalogue's default.
     """
-    model = str(payload.get("model") or "").strip()
     messages = _convert_messages(payload.get("messages") or [])
 
     max_tokens = _DEFAULT_MAX_TOKENS
@@ -217,21 +213,15 @@ def build_chat_body(
         value = payload.get(field)
         if isinstance(value, int) and not isinstance(value, bool) and value > 0:
             max_tokens = value
-    context_length = _DEFAULT_CONTEXT_LENGTH
+    context_length = model.context_length
     value = payload.get("context_length")
     if isinstance(value, int) and not isinstance(value, bool) and value > 0:
         context_length = value
     reasoning = (
-        str(payload.get("reasoning_effort") or "").strip() or _DEFAULT_REASONING_EFFORT
+        str(payload.get("reasoning_effort") or "").strip() or model.reasoning_effort
     )
     thinking = payload.get("enable_thinking")
-    thinking = bool(thinking) if isinstance(thinking, bool) else True
-
-    display_name = model_display_name.strip()
-    if not display_name:
-        display_name = (
-            model if model and model != DEFAULT_MODEL_KEY else _DEFAULT_DISPLAY_NAME
-        )
+    thinking = bool(thinking) if isinstance(thinking, bool) else model.enable_thinking
 
     system_text = SYSTEM_PROMPT
     tools = payload.get("tools")
@@ -257,18 +247,18 @@ def build_chat_body(
             "stage": "start",
             # Qoder attributes a call's billing from business.model_key; without
             # it every call is booked as the aggregate "Auto" model.
-            "model_key": model_key,
+            "model_key": model.key,
         },
         "agent_id": AGENT_ID,
         "task_id": TASK_ID,
         "session_type": SESSION_TYPE,
         "model_config": {
-            "key": model_key,
-            "display_name": display_name,
+            "key": model.key,
+            "display_name": model.display_name,
             "model": "",
             "format": "openai",
-            "is_vl": True,
-            "is_reasoning": True,
+            "is_vl": model.is_vl,
+            "is_reasoning": model.is_reasoning,
             "api_key": "",
             "url": "",
             "source": "system",

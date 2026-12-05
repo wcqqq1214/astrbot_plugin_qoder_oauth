@@ -81,8 +81,8 @@ def user_for(snapshot: CredentialSnapshot) -> cosy.QoderUser:
         ) from exc
 
 
-#: Catalogue keys by the display name an AstrBot model ID uses; filled on first use.
-_MODEL_KEYS: dict[str, str] = {}
+#: Catalogue entries by the name or key an AstrBot model ID uses; filled on first use.
+_MODELS: dict[str, models.ModelInfo] = {}
 
 
 def model_name(model: str) -> str:
@@ -94,23 +94,27 @@ def model_name(model: str) -> str:
     return name or DEFAULT_MODEL_KEY
 
 
-async def model_key(
+async def model_info(
     client: httpx.AsyncClient, snapshot: CredentialSnapshot, model: str
-) -> str:
-    """The catalogue key an AstrBot model ID names.
+) -> models.ModelInfo:
+    """The catalogue entry an AstrBot model ID names.
 
     AstrBot model IDs are the names Qoder shows (``MiniMax-M4``); the keys they
-    stand for are opaque (``mmodel_latest``). A name the listing does not show
-    is a key itself, so an ID written as a key keeps working.
+    stand for are opaque (``mmodel_latest``). An ID written as a key resolves
+    to the same entry, and a name the listing does not show is taken as a key
+    with the default capabilities.
     """
     name = model_name(model)
-    if name == DEFAULT_MODEL_KEY:
-        return name
-    if name not in _MODEL_KEYS:
+    if name == DEFAULT_MODEL_KEY and name not in _MODELS:
+        # The offline fallback is already a key; it needs no working catalogue.
+        return models.ModelInfo(key=name, display_name=name)
+    if name not in _MODELS:
         catalogue = await fetch_models(snapshot, client=client)
-        _MODEL_KEYS.update({entry.display_name: entry.key for entry in catalogue})
-        _MODEL_KEYS.setdefault(name, name)
-    return _MODEL_KEYS[name]
+        for entry in catalogue:
+            _MODELS.setdefault(entry.display_name, entry)
+            _MODELS.setdefault(entry.key, entry)
+        _MODELS.setdefault(name, models.ModelInfo(key=name, display_name=name))
+    return _MODELS[name]
 
 
 def chat_url(base_url: str = API_HOST) -> str:
@@ -341,8 +345,7 @@ async def stream_chat(
     snapshot: CredentialSnapshot,
     payload: dict[str, Any],
     *,
-    model_key: str,
-    model_display_name: str = "",
+    model: models.ModelInfo,
     timeout: float = 120.0,
     base_url: str = API_HOST,
     on_open: Callable[[], None] | None = None,
@@ -354,14 +357,10 @@ async def stream_chat(
     ``tool_calls`` deltas by the protocol layer.
     """
     url = chat_url(base_url)
-    body = protocol.build_chat_body(
-        payload,
-        model_key=model_key,
-        model_display_name=model_display_name,
-    )
+    body = protocol.build_chat_body(payload, model=model)
     wire = codec.encode_request_body(body)
     headers = cosy.build_chat_headers(
-        url, user_for(snapshot), wire, model_key=model_key
+        url, user_for(snapshot), wire, model_key=model.key
     )
     async with client.stream(
         "POST",
@@ -386,7 +385,7 @@ __all__ = [
     "classify_error",
     "fetch_models",
     "fetch_usage",
-    "model_key",
+    "model_info",
     "new_client",
     "refresh_credentials",
     "refresh_device_credentials",

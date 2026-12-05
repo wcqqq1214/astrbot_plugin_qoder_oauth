@@ -14,9 +14,19 @@ from typing import Any
 
 from src.qoder import codec, protocol
 from src.qoder.errors import QoderAuthError, QoderError, QoderHTTPError, QoderQuotaError
+from src.qoder.models import ModelInfo
 
 OPEN = protocol.TOOL_CALL_OPEN
 CLOSE = protocol.TOOL_CALL_CLOSE
+
+MODEL = ModelInfo(key="qfmodel", display_name="Qwen3.8-Flash")
+SELECTED = ModelInfo(
+    key="mmodel_latest",
+    display_name="MiniMax-M4",
+    is_reasoning=False,
+    context_length=180000,
+    reasoning_effort="xhigh",
+)
 
 
 def data_line(inner: dict[str, Any]) -> str:
@@ -73,7 +83,8 @@ class ChatBodyTest(unittest.TestCase):
                     "messages": [{"role": "user", "content": "hello qoder"}],
                     "max_tokens": 10000,
                     "reasoning_effort": "high",
-                }
+                },
+                model=MODEL,
             )
         )
         self.assertEqual(body["parameters"]["max_tokens"], 10000)
@@ -95,7 +106,7 @@ class ChatBodyTest(unittest.TestCase):
         self.assertEqual(body["system"], body["messages"][0]["content"])
 
     def test_defaults(self) -> None:
-        body = json.loads(protocol.build_chat_body({"messages": []}))
+        body = json.loads(protocol.build_chat_body({"messages": []}, model=MODEL))
         self.assertEqual(body["parameters"]["max_tokens"], 32000)
         self.assertEqual(body["parameters"]["reasoning_effort"], "medium")
         self.assertEqual(body["model_config"]["key"], "qfmodel")
@@ -113,7 +124,8 @@ class ChatBodyTest(unittest.TestCase):
                     "max_completion_tokens": 200,
                     "enable_thinking": False,
                     "context_length": 500,
-                }
+                },
+                model=MODEL,
             )
         )
         self.assertEqual(body["parameters"]["max_tokens"], 200)
@@ -121,16 +133,13 @@ class ChatBodyTest(unittest.TestCase):
         self.assertEqual(body["parameters"]["context_length"], 500)
 
     def test_the_selected_model_goes_on_the_wire(self) -> None:
-        body = json.loads(
-            protocol.build_chat_body(
-                {"model": "qoder/qmodel_38max", "messages": []},
-                model_key="qmodel_38max",
-                model_display_name="Qwen3.8-Max",
-            )
-        )
-        self.assertEqual(body["model_config"]["key"], "qmodel_38max")
-        self.assertEqual(body["model_config"]["display_name"], "Qwen3.8-Max")
-        self.assertEqual(body["business"]["model_key"], "qmodel_38max")
+        body = json.loads(protocol.build_chat_body({"messages": []}, model=SELECTED))
+        self.assertEqual(body["model_config"]["key"], "mmodel_latest")
+        self.assertEqual(body["model_config"]["display_name"], "MiniMax-M4")
+        self.assertEqual(body["business"]["model_key"], "mmodel_latest")
+        self.assertEqual(body["parameters"]["context_length"], 180000)
+        self.assertEqual(body["parameters"]["reasoning_effort"], "xhigh")
+        self.assertFalse(body["model_config"]["is_reasoning"])
 
     def test_tool_contract(self) -> None:
         tools = [
@@ -163,7 +172,8 @@ class ChatBodyTest(unittest.TestCase):
                             "messages": [{"role": "user", "content": "test"}],
                             "tools": tools,
                             "tool_choice": choice,
-                        }
+                        },
+                        model=MODEL,
                     )
                 )
                 text = body["system"][0]["text"]
@@ -186,7 +196,8 @@ class ChatBodyTest(unittest.TestCase):
                         {"type": "function", "function": {"name": "structured_output"}}
                     ],
                     "tool_choice": "none",
-                }
+                },
+                model=MODEL,
             )
         )
         text = body["system"][0]["text"]
@@ -194,7 +205,7 @@ class ChatBodyTest(unittest.TestCase):
         self.assertNotIn("structured_output", text)
 
     def test_no_tools_means_no_contract(self) -> None:
-        body = json.loads(protocol.build_chat_body({"messages": []}))
+        body = json.loads(protocol.build_chat_body({"messages": []}, model=MODEL))
         self.assertNotIn(OPEN, body["system"][0]["text"])
 
     def test_calls_and_results_are_replayed(self) -> None:
@@ -222,7 +233,8 @@ class ChatBodyTest(unittest.TestCase):
                             "content": "Evidence missing; retry",
                         },
                     ]
-                }
+                },
+                model=MODEL,
             )
         )
         call = body["messages"][1]["content"][0]["text"]
@@ -243,7 +255,8 @@ class ChatBodyTest(unittest.TestCase):
                 "model": "qoder/qwen3.8-flash",
                 "messages": [{"role": "user", "content": "say hi"}],
                 "max_tokens": 32,
-            }
+            },
+            model=MODEL,
         )
         self.assertEqual(
             codec.decode_request_body(codec.encode_request_body(plain)), plain

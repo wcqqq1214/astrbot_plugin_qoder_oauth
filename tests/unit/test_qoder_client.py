@@ -25,11 +25,14 @@ from src.qoder.errors import (
     QoderPlanError,
     QoderQuotaError,
 )
+from src.qoder.models import ModelInfo
 from tests.unit.support import FAR
 
 MACHINE = "11111111-2222-4333-8444-555555555555"
 JOB_TOKEN = {"token": "jt-new", "refresh_token": "jrt-new", "expires_in": 3_600_000}
 IDENTITY = {"id": "u-1", "email": "a@example.com", "name": "A"}
+MODEL = ModelInfo(key="qmodel_38max", display_name="Qwen3.8-Max")
+FALLBACK = ModelInfo(key="qfmodel", display_name="qfmodel")
 
 
 def client_for(
@@ -414,16 +417,14 @@ class CatalogueTest(unittest.IsolatedAsyncioTestCase):
             ]
         }
         async with client_for(lambda request: json_response(listing)) as client:
-            self.assertEqual(
-                await qoder_client.model_key(client, snapshot(), "Qwen3.8-Max"),
-                "qmodel_38max",
-            )
+            selected = await qoder_client.model_info(client, snapshot(), "Qwen3.8-Max")
+        self.assertEqual(selected.key, "qmodel_38max")
         # The offline fallback is already a key; it needs no working catalogue.
         async with client_for(lambda request: json_response({}, 503)) as client:
-            self.assertEqual(
-                await qoder_client.model_key(client, snapshot(), "qoder/qfmodel"),
-                "qfmodel",
+            fallback = await qoder_client.model_info(
+                client, snapshot(), "qoder/qfmodel"
             )
+        self.assertEqual(fallback.key, "qfmodel")
 
     async def test_an_account_without_an_identity_is_rejected_before_the_call(
         self,
@@ -477,8 +478,7 @@ class StreamChatTest(unittest.IsolatedAsyncioTestCase):
                     client,
                     snapshot(),
                     self.PAYLOAD,
-                    model_key="qmodel_38max",
-                    model_display_name="Qwen3.8-Max",
+                    model=MODEL,
                     on_open=lambda seen=opened: seen.append(True),
                 )
             )
@@ -541,7 +541,7 @@ class StreamChatTest(unittest.IsolatedAsyncioTestCase):
                     client,
                     snapshot(),
                     {**self.PAYLOAD, "tools": tools},
-                    model_key="qmodel_38max",
+                    model=MODEL,
                 )
             )
         calls = [
@@ -581,7 +581,7 @@ class StreamChatTest(unittest.IsolatedAsyncioTestCase):
                                 client,
                                 snapshot(),
                                 self.PAYLOAD,
-                                model_key="qfmodel",
+                                model=FALLBACK,
                                 on_open=lambda seen=opened: seen.append(True),
                             )
                         )
@@ -599,7 +599,7 @@ class StreamChatTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(QoderAuthError):
                 await collect(
                     qoder_client.stream_chat(
-                        client, snapshot(), self.PAYLOAD, model_key="qfmodel"
+                        client, snapshot(), self.PAYLOAD, model=FALLBACK
                     )
                 )
 

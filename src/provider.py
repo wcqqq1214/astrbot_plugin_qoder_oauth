@@ -500,14 +500,13 @@ class ProviderQoder(Provider):
                 guard()
                 attempts += 1
                 async with self._account_client(snapshot) as client:
-                    model_key = await qoder_client.model_key(client, snapshot, model)
+                    selected = await qoder_client.model_info(client, snapshot, model)
                     chunks: list[bytes] = []
                     async for chunk in qoder_client.stream_chat(
                         client,
                         snapshot,
                         deepcopy(base_payload),
-                        model_key=model_key,
-                        model_display_name=model,
+                        model=selected,
                         timeout=self.timeout,
                         on_open=on_stream_open,
                     ):
@@ -798,7 +797,12 @@ class ProviderQoder(Provider):
                 payload["tool_choice"] = tool_choice
             custom_extra_body = self.provider_config.get("custom_extra_body")
             if isinstance(custom_extra_body, dict):
-                for key in ("max_tokens", "max_completion_tokens", "reasoning_effort"):
+                for key in (
+                    "max_tokens",
+                    "max_completion_tokens",
+                    "context_length",
+                    "reasoning_effort",
+                ):
                     if key in custom_extra_body:
                         payload[key] = custom_extra_body[key]
             async with aclosing(

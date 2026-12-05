@@ -50,6 +50,46 @@ class ParseModelsTest(unittest.TestCase):
             [model.key for model in parsed], ["fast", "qmodel_38max", "jmodel"]
         )
 
+    def test_the_listing_states_each_model_s_capabilities(self) -> None:
+        parsed = models.parse_models(
+            {
+                "app": [
+                    {
+                        "key": "mmodel_latest",
+                        "display_name": "MiniMax-M4",
+                        "enable": True,
+                        "max_input_tokens": 180000,
+                        "context_config": {
+                            "1M": {"token_count": 1000000},
+                            "200K": {"token_count": 200000, "is_default": True},
+                        },
+                        "thinking_config": {
+                            "enabled": {
+                                "efforts": {"xhigh": {"is_default": True}, "low": {}},
+                                "is_default": True,
+                            }
+                        },
+                    },
+                    {
+                        "key": "efficient",
+                        "display_name": "Efficient",
+                        "enable": True,
+                        "is_reasoning": False,
+                        "max_input_tokens": 200000,
+                        "context_config": {
+                            "200K": {"token_count": 200000, "is_default": True}
+                        },
+                    },
+                ]
+            }
+        )
+        thinking, plain = parsed
+        self.assertEqual(thinking.context_length, 180000)
+        self.assertEqual(thinking.reasoning_effort, "xhigh")
+        self.assertTrue(thinking.enable_thinking)
+        self.assertFalse(plain.enable_thinking)
+        self.assertEqual(plain.reasoning_effort, "medium")
+
     def test_an_empty_listing_has_no_models(self) -> None:
         self.assertEqual(models.parse_models("{}"), [])
         self.assertEqual(models.parse_models('{"chat":[]}'), [])

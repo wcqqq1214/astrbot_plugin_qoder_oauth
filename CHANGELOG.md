@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 变更
+
+- 请求按模型目录声明每个模型的能力：上下文窗口、思考档位与开关、视觉与推理标记，不再对所有模型写死 200K 上下文和 medium 思考档；`custom_extra_body` 可覆盖 `context_length`。
+
 ### 修复
 
 - 修复长对话请求编码阻塞事件循环，保持 Qoder 线缆格式不变。
@@ -9,6 +13,10 @@
 - 修复与 OpenAI OAuth 插件共存时的热重载配置保护与模型账号选择器冲突。
 - 正确处理 SSE 内错误及 Qoder 排队、额度业务码；空元数据块不再禁用重试。
 - 恢复模型目录故障时的默认模型调用，并在查到恢复的额度后解除冷却。
+
+### Changed
+
+- Declare each model's own capabilities from the catalogue: context window, thinking effort and switch, vision and reasoning flags, instead of a fixed 200K context and medium effort for every model; `custom_extra_body` can override `context_length`.
 
 ### Fixed
 
