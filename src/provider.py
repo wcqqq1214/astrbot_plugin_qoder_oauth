@@ -715,7 +715,9 @@ class ProviderQoder(Provider):
             settings = coordinator.source_settings(source_id)
             snapshot = await coordinator.get_snapshot(source_id)
             try:
-                catalogue = await qoder_client.fetch_models(
+                # The read that also refreshes the account's cached entries,
+                # which the chat resolves its model in.
+                entries, _ = await qoder_client.catalogue(
                     snapshot, settings["proxy"] or None
                 )
             except QoderAuthError:
@@ -724,10 +726,10 @@ class ProviderQoder(Provider):
                     force_refresh=True,
                     check_cooldown=False,
                 )
-                catalogue = await qoder_client.fetch_models(
+                entries, _ = await qoder_client.catalogue(
                     snapshot, settings["proxy"] or None
                 )
-            models = [model.id for model in catalogue]
+            models = [model.id for model in entries]
             if models:
                 return models
             logger.warning("Qoder model catalogue contained no model IDs.")

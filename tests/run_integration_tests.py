@@ -214,6 +214,7 @@ class FakeQoder:
         self.refresh_status = 200
         self.usage_envelope = USAGE_ENVELOPE
         self.catalogue_status = 200
+        self.catalogue = CATALOGUE
         self.requests: list[dict[str, Any]] = []
         self.chat_calls = 0
 
@@ -277,7 +278,7 @@ class FakeQoder:
         if path == "/algo/api/v2/model/list":
             if self.catalogue_status != 200:
                 return httpx.Response(self.catalogue_status, json={"message": "no"})
-            return httpx.Response(200, json=CATALOGUE)
+            return httpx.Response(200, json=self.catalogue)
         if path == "/api/v1/deviceToken/poll":
             return httpx.Response(
                 200,
@@ -471,6 +472,26 @@ class StreamingTest(PluginTestCase):
     async def test_the_catalogue_lists_routable_models(self) -> None:
         instance = self.make_provider()
         self.assertEqual(await instance.get_models(), ["Qwen3.8-Flash", "Qwen3.8-Max"])
+
+    async def test_refreshing_the_list_updates_what_the_chat_sends(self) -> None:
+        instance = self.make_provider()
+        await self.stream(instance, prompt="hi", model="qoder/Qwen3.8-Flash")
+        self.assertEqual(
+            json.loads(self.qoder.chat_bodies()[-1])["model_config"]["key"], "qfmodel"
+        )
+        # Qoder routes the same name by a new key; the panel's refresh is what
+        # the next chat reads its model from.
+        self.qoder.catalogue = {
+            "chat": [
+                {"key": "qfmodel_v2", "display_name": "Qwen3.8-Flash", "enable": True}
+            ]
+        }
+        self.assertEqual(await instance.get_models(), ["Qwen3.8-Flash"])
+        await self.stream(instance, prompt="hi", model="qoder/Qwen3.8-Flash")
+        self.assertEqual(
+            json.loads(self.qoder.chat_bodies()[-1])["model_config"]["key"],
+            "qfmodel_v2",
+        )
 
     async def test_the_catalogue_falls_back_to_the_shipped_list(self) -> None:
         self.qoder.catalogue_status = 503
