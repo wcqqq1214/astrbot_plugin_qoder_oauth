@@ -360,30 +360,6 @@ class ChatBodyTest(unittest.TestCase):
         self.assertEqual(result["content"][1]["text"], "sunny")
         self.assertNotIn("tool_call_id", result)
 
-    def test_a_kimi_call_only_turn_carries_a_space(self) -> None:
-        kimi = ModelInfo(key="kmodel_latest", display_name="Kimi-K3.1-Pro")
-        body = json.loads(
-            protocol.build_chat_body(
-                {
-                    "messages": [
-                        {
-                            "role": "assistant",
-                            "content": None,
-                            "tool_calls": [
-                                {
-                                    "id": "call-1",
-                                    "type": "function",
-                                    "function": {"name": "ping", "arguments": "{}"},
-                                }
-                            ],
-                        }
-                    ]
-                },
-                model=kimi,
-            )
-        )
-        self.assertEqual(body["messages"][1]["content"], " ")
-
     def test_the_body_survives_the_wire_codec(self) -> None:
         plain = protocol.build_chat_body(
             {

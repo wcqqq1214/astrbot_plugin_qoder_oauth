@@ -107,7 +107,7 @@ def _native_calls(calls: list[Any]) -> list[dict[str, Any]]:
     return native
 
 
-def _convert_messages(messages: list[Any], model: ModelInfo) -> list[dict[str, Any]]:
+def _convert_messages(messages: list[Any]) -> list[dict[str, Any]]:
     """Shape an OpenAI message list into what Qoder's endpoint accepts.
 
     A turn's tool calls and their results travel as Qoder's own fields: the
@@ -130,10 +130,7 @@ def _convert_messages(messages: list[Any], model: ModelInfo) -> list[dict[str, A
         if isinstance(calls, list) and calls:
             native = _native_calls(calls)
             message["tool_calls"] = native
-            text = _text_of(message.get("content"))
-            # Kimi refuses a call-only turn with no content at all; its own
-            # client always writes text beside a call, so a space stands in.
-            message["content"] = text or (" " if model.key.startswith("kmodel") else "")
+            message["content"] = _text_of(message.get("content"))
             open_calls = [call["id"] for call in native]
             converted.append(message)
             continue
@@ -244,7 +241,7 @@ def build_chat_body(payload: dict[str, Any], *, model: ModelInfo) -> bytes:
     what Qoder's own client declares for that model. A payload field overrides
     the catalogue's default.
     """
-    messages = _convert_messages(payload.get("messages") or [], model)
+    messages = _convert_messages(payload.get("messages") or [])
 
     max_tokens = _DEFAULT_MAX_TOKENS
     for field in ("max_tokens", "max_completion_tokens"):
