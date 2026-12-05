@@ -19,6 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKDIR = Path(tempfile.mkdtemp(prefix="qoder-oauth-integration-"))
@@ -456,6 +457,40 @@ class ToolCallTest(PluginTestCase):
 
 
 class ErrorTest(PluginTestCase):
+    async def test_a_metadata_only_chunk_does_not_disable_retry(self) -> None:
+        original = qoder_client.stream_chat
+        attempts = 0
+
+        async def interrupted(*args, **kwargs):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                yield json.dumps(
+                    {"choices": [{"delta": {"role": "assistant", "content": ""}}]}
+                ).encode()
+                raise httpx.ReadError("Connection reset before content")
+            async for value in original(*args, **kwargs):
+                yield value
+
+        instance = self.make_provider()
+        with patch.object(qoder_client, "stream_chat", interrupted):
+            responses = await self.stream(instance, prompt="hi", request_max_retries=2)
+        self.assertEqual(attempts, 2)
+        self.assertEqual(self.chain_text(responses[-1]), "Hello")
+        await instance.terminate()
+
+    async def test_a_midstream_sse_error_is_not_a_successful_completion(self) -> None:
+        self.qoder.chat_reply = sse(
+            data_line(chunk("Partial answer")),
+            'data:{"statusCodeValue":503,"body":"{\\"message\\":\\"busy\\"}"}',
+        )
+        instance = self.make_provider()
+        responses = await self.stream(instance, prompt="hi")
+        self.assertEqual(responses[0].completion_text, "Partial answer")
+        self.assertEqual(responses[-1].role, "err")
+        self.assertEqual(self.qoder.chat_calls, 1)
+        await instance.terminate()
+
     async def test_a_401_refreshes_the_token_once_and_retries(self) -> None:
         self.qoder.chat_status = {"u-1": 401}
         instance = self.make_provider()
@@ -566,6 +601,29 @@ class UsageTest(PluginTestCase):
         self.assertIn("used up", text)
         self.assertEqual(self.coordinator.status("acc-1").state, "cooling")
 
+    async def test_a_top_up_clears_the_persisted_quota_cooldown(self) -> None:
+        # Cache a positive reading before the chat endpoint reports exhaustion.
+        await usage.fetch_source_usage("acc-1")
+        await self.coordinator.mark_cooling("acc-1", FAR)
+        self.qoder.usage_envelope = USAGE_SPENT
+        spent = await usage.fetch_source_usage("acc-1")
+        self.assertTrue(spent["exhausted"])
+        self.assertEqual(self.coordinator.status("acc-1").state, "cooling")
+
+        self.qoder.usage_envelope = {
+            "displayMode": "qoder",
+            "qoderUsage": {
+                **USAGE_SPENT["qoderUsage"],
+                "addOnQuota": {"total": 100, "used": 0, "unit": "credits"},
+            },
+        }
+        topped_up = await usage.fetch_source_usage("acc-1")
+        self.assertFalse(topped_up["exhausted"])
+        self.assertEqual(self.coordinator.status("acc-1").state, "ready")
+        snapshot = self.coordinator.ensure_inference_available("acc-1")
+        self.assertIsNone(snapshot.cooldown_until)
+        self.assertFalse(snapshot.cooldown_reason)
+
     async def test_an_unsigned_in_account_is_reported(self) -> None:
         self.conf["provider_sources"][0]["oauth_accounts"][0]["key"] = ""
         self.assertEqual(
@@ -589,6 +647,7 @@ class LoginTest(PluginTestCase):
         self.assertEqual(snapshot.uid, "u-test")
         self.assertEqual(snapshot.personal_token, "pt-test")
         self.assertEqual(snapshot.credential_mode, "pat")
+        self.assertEqual(self.make_provider()._source_id, source_id)
 
         again, _ = await login.sign_in_with_pat("pt-test")
         self.assertEqual(again, source_id, "the same account is not added twice")
@@ -606,34 +665,65 @@ class LoginTest(PluginTestCase):
         self.assertEqual(self.coordinator.read_snapshot(first).job_token, "jt-first")
         self.assertEqual(len(self.conf["provider_sources"][0]["oauth_accounts"]), 2)
 
-    async def test_a_device_login_completes_a_web_session(self) -> None:
+    async def test_device_logins_update_the_same_account(self) -> None:
         from astrbot_plugin_qoder_oauth.src.qoder import auth
 
-        session_id = "session-1"
-        login.reserve_session(
-            session_id, login.DeviceLoginSession(owner="dashboard-user")
-        )
-        self.assertIsNotNone(
-            login.begin_session(
-                session_id,
-                authorization=auth.authorization_url(),
-                proxy="",
+        sessions = []
+        for index in range(2):
+            session_id = f"session-{index}"
+            session = login.DeviceLoginSession(
+                owner="dashboard-user", source_id=self.coordinator.providers.new_id()
             )
-        )
-        while login.sessions()[session_id].status not in (
-            login.LoginStatus.SUCCESS,
-            login.LoginStatus.ERROR,
-            login.LoginStatus.TIMEOUT,
-        ):
-            await asyncio.sleep(0.1)
-        session = login.sessions()[session_id]
-        self.assertEqual(session.status, login.LoginStatus.SUCCESS, session.error)
+            login.reserve_session(session_id, session)
+            login.begin_session(
+                session_id, authorization=auth.authorization_url(), proxy=""
+            )
+            await session.task
+            self.assertEqual(session.status, login.LoginStatus.SUCCESS, session.error)
+            sessions.append(session)
+            if index == 0:
+                first_machine = self.coordinator.read_snapshot(
+                    session.source_id
+                ).machine_id
+                await self.coordinator.providers.edit(
+                    session.source_id,
+                    name="Work account",
+                    enabled=False,
+                    routing_mode="auto",
+                )
+
+        self.assertEqual(sessions[0].source_id, sessions[1].source_id)
+        self.assertEqual(sessions[1].name, "Work account")
         stored = self.conf["provider_sources"][0]["oauth_accounts"]
         self.assertEqual(len(stored), 1)
-        self.assertEqual(
-            self.coordinator.read_snapshot(stored[0]["id"]).job_token, "jt-dev"
-        )
+        snapshot = self.coordinator.read_snapshot(stored[0]["id"])
+        self.assertEqual(snapshot.job_token, "jt-dev")
+        self.assertEqual(snapshot.machine_id, first_machine)
+        self.assertFalse(stored[0]["enable"])
+        self.assertEqual(stored[0]["oauth_routing_mode"], "auto")
         self.assertIn("/api/v1/deviceToken/poll", self.qoder.paths())
+
+    async def test_device_sessions_accept_unicode_dashboard_usernames(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        from astrbot_plugin_qoder_oauth.src import web_api
+
+        request = SimpleNamespace(username="管理员", json=AsyncMock(return_value={}))
+        with patch.object(web_api, "request", request):
+            first = json.loads((await web_api._handle_device_start()).body)
+            second = json.loads((await web_api._handle_device_start()).body)
+            self.assertEqual(first["session_id"], second["session_id"])
+            session_id = first["session_id"]
+            session = login.owned_session(session_id, request.username)
+            self.assertIsNotNone(session)
+            self.assertIsNone(login.owned_session(session_id, "別の管理者"))
+            request.json.return_value = {"session_id": session_id}
+            polled = json.loads((await web_api._handle_device_poll()).body)
+            self.assertEqual(polled["status"], "pending")
+            cancelled = json.loads((await web_api._handle_device_cancel()).body)
+            self.assertEqual(cancelled["status"], "cancelled")
+            await asyncio.gather(session.task, return_exceptions=True)
 
     async def test_a_device_login_for_another_account_is_refused(self) -> None:
         from astrbot_plugin_qoder_oauth.src.qoder import auth

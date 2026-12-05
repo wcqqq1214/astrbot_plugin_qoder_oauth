@@ -104,6 +104,8 @@ async def model_key(
     is a key itself, so an ID written as a key keeps working.
     """
     name = model_name(model)
+    if name == DEFAULT_MODEL_KEY:
+        return name
     if name not in _MODEL_KEYS:
         catalogue = await fetch_models(snapshot, client=client)
         _MODEL_KEYS.update({entry.display_name: entry.key for entry in catalogue})

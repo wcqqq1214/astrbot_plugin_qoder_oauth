@@ -1,4 +1,4 @@
-"""Upstream failures, split by status code.
+"""Upstream failures, classified by Qoder's code before the HTTP status.
 
 The plugin tells three upstream refusals apart, because the user's next step
 differs:
@@ -25,6 +25,10 @@ UPSTREAM_KEY = "error.upstream"
 
 _LOGIN_EXPIRED_CODE = "105"
 _LOGIN_EXPIRED_MESSAGE = "login expired"
+_QUEUED_CODE = "10605"
+_QUOTA_CODES = frozenset(
+    {"110", "112", "113", "114", "115", "116", "117", "118", "119", "122"}
+)
 
 
 class QoderError(Exception):
@@ -98,9 +102,21 @@ def is_login_expired(payload: Any) -> bool:
 
 
 def error_for_status(status_code: int, body: Any = None) -> QoderHTTPError:
-    """The exception an upstream status (and body) deserves."""
+    """Qoder's business code takes precedence over its HTTP/SSE status."""
+    if isinstance(body, (bytes, bytearray, str)):
+        try:
+            body = json.loads(body)
+        except (ValueError, UnicodeDecodeError):
+            pass
     detail = _detail_of(body)
-    if status_code == 401 or is_login_expired(body):
+    code = str(body.get("code") or "") if isinstance(body, dict) else ""
+    if is_login_expired(body):
+        return QoderAuthError(status_code, detail)
+    if code == _QUEUED_CODE:
+        return QoderHTTPError(503, detail)
+    if code in _QUOTA_CODES:
+        return QoderQuotaError(429, detail)
+    if status_code == 401:
         return QoderAuthError(status_code, detail)
     if status_code == 403:
         return QoderPlanError(status_code, detail)

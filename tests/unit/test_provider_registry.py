@@ -218,6 +218,7 @@ class LoginStorageTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved["credential_mode"], store.PAT)
         self.assertEqual(stored_key(conf, "acc-1")["personal_token"], "pt-x")
         self.assertEqual(conf.saved, 1)
+        self.assertEqual(gateway(conf)[ROUTING_KEY]["default_account_id"], "acc-1")
 
     async def test_a_login_is_sealed_when_a_sealer_is_set(self) -> None:
         conf = config()
@@ -285,6 +286,7 @@ class LoginStorageTest(unittest.IsolatedAsyncioTestCase):
                 "acc-1", "Work", {"job_token": "jt"}, creating=True
             )
         self.assertEqual(account_ids(conf), [])
+        self.assertIsNone(gateway(conf)[ROUTING_KEY]["default_account_id"])
 
     async def test_an_account_is_found_by_its_uid(self) -> None:
         conf = config(account("acc-1", uid="u-1"), account("acc-2", uid="u-2"))

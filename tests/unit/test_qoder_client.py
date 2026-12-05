@@ -418,7 +418,8 @@ class CatalogueTest(unittest.IsolatedAsyncioTestCase):
                 await qoder_client.model_key(client, snapshot(), "Qwen3.8-Max"),
                 "qmodel_38max",
             )
-            # A name the listing does not show is a key itself.
+        # The offline fallback is already a key; it needs no working catalogue.
+        async with client_for(lambda request: json_response({}, 503)) as client:
             self.assertEqual(
                 await qoder_client.model_key(client, snapshot(), "qoder/qfmodel"),
                 "qfmodel",
@@ -557,18 +558,20 @@ class StreamChatTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_status_codes_map_to_their_errors(self) -> None:
         cases = (
-            (401, QoderAuthError),
-            (403, QoderPlanError),
-            (429, QoderQuotaError),
-            (500, QoderHTTPError),
+            (401, "", QoderAuthError, 401),
+            (403, "", QoderPlanError, 403),
+            (429, "", QoderQuotaError, 429),
+            (500, "", QoderHTTPError, 500),
+            (403, "10605", QoderHTTPError, 503),
+            (403, "112", QoderQuotaError, 429),
         )
-        for status, error in cases:
-            with self.subTest(status=status):
+        for status, code, error, classified_status in cases:
+            with self.subTest(status=status, code=code):
 
                 def handler(
-                    request: httpx.Request, status: int = status
+                    request: httpx.Request, status: int = status, code: str = code
                 ) -> httpx.Response:
-                    return httpx.Response(status, json={"message": "no"})
+                    return httpx.Response(status, json={"code": code, "message": "no"})
 
                 opened = []
                 async with client_for(handler) as client:
@@ -582,9 +585,7 @@ class StreamChatTest(unittest.IsolatedAsyncioTestCase):
                                 on_open=lambda seen=opened: seen.append(True),
                             )
                         )
-                self.assertEqual(
-                    getattr(caught.exception, "status_code", status), status
-                )
+                self.assertEqual(caught.exception.status_code, classified_status)
                 self.assertEqual(opened, [], "a refused call never opens the stream")
 
     async def test_a_login_expired_body_ends_the_stream(self) -> None:

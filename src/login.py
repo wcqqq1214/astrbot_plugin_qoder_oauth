@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import secrets
 import time
 from dataclasses import dataclass
 from enum import StrEnum
@@ -59,8 +58,8 @@ class DeviceLoginSession:
 _command_login_tasks: dict[str, asyncio.Task[Any]] = {}
 _committing_command_login_tasks: set[asyncio.Task[Any]] = set()
 _login_sessions: dict[str, DeviceLoginSession] = {}
-# Serializes PAT logins so two of them cannot add the same account twice.
-_pat_login_lock = asyncio.Lock()
+# Serialize completed logins so every method updates an existing account once.
+_login_save_lock = asyncio.Lock()
 
 
 def login_error_code(exc: BaseException) -> str:
@@ -160,7 +159,7 @@ def owned_session(session_id: str, owner: str) -> DeviceLoginSession | None:
     """Return a live session only to the dashboard user who started it."""
     prune_sessions()
     session = _login_sessions.get(session_id)
-    if session is None or not secrets.compare_digest(session.owner, owner):
+    if session is None or session.owner != owner:
         return None
     return session
 
@@ -221,27 +220,33 @@ async def _persist_login_credentials(
     """
     coordinator = runtime.get_coordinator()
     registry = coordinator.providers
-    if not creating:
-        # Re-signing in replaces an account's credentials. A login that belongs
-        # to a different Qoder account must not overwrite the stored one.
-        try:
-            current = coordinator.read_snapshot(source_id)
-        except CredentialError:
-            current = None
-        if (
-            current is not None
-            and current.uid
-            and creds.get("uid")
-            and current.uid != creds["uid"]
-        ):
-            raise CredentialSourceError(
-                "The sign-in belongs to a different Qoder account.",
-                code="account_mismatch",
-            )
-    source_id = source_id or registry.new_id()
-    name = name or _default_account_name(creds)
-    await registry.save_login(source_id, name, creds, creating=creating)
-    return source_id, name
+    async with _login_save_lock:
+        if creating:
+            existing_id = registry.find_by_uid(creds["uid"])
+            if existing_id:
+                source_id = existing_id
+                creating = False
+        if not creating:
+            # Re-signing in replaces an account's credentials. A login that belongs
+            # to a different Qoder account must not overwrite the stored one.
+            try:
+                current = coordinator.read_snapshot(source_id)
+            except CredentialError:
+                current = None
+            if (
+                current is not None
+                and current.uid
+                and creds.get("uid")
+                and current.uid != creds["uid"]
+            ):
+                raise CredentialSourceError(
+                    "The sign-in belongs to a different Qoder account.",
+                    code="account_mismatch",
+                )
+        source_id = source_id or registry.new_id()
+        name = name or _default_account_name(creds)
+        await registry.save_login(source_id, name, creds, creating=creating)
+        return source_id, coordinator.source(source_id)["name"]
 
 
 async def sign_in_with_pat(
@@ -255,7 +260,6 @@ async def sign_in_with_pat(
     Signing in again with an account that is already stored refreshes that
     account in place instead of adding a duplicate.
     """
-    registry = runtime.get_coordinator().providers
     machine_id = auth.new_machine_id()
     if source_id:
         # A machine identity is fixed for the life of an account.
@@ -269,16 +273,9 @@ async def sign_in_with_pat(
     creds = await qoder_client.sign_in_with_pat(
         pat, _proxy_for(source_id) or None, machine_id=machine_id
     )
-    async with _pat_login_lock:
-        creating = not source_id
-        if not source_id:
-            source_id = registry.find_by_uid(creds["uid"])
-            creating = not source_id
-        if not source_id:
-            source_id = registry.new_id()
-        return await _persist_login_credentials(
-            creds, source_id=source_id, name=name, creating=creating
-        )
+    return await _persist_login_credentials(
+        creds, source_id=source_id, name=name, creating=not source_id
+    )
 
 
 async def _run_device_login(session_id: str, proxy: str) -> None:
@@ -290,7 +287,7 @@ async def _run_device_login(session_id: str, proxy: str) -> None:
             session.authorization, proxy or None
         )
         session.status = LoginStatus.SAVING
-        await _persist_login_credentials(
+        session.source_id, session.name = await _persist_login_credentials(
             creds,
             source_id=session.source_id,
             name=session.name,

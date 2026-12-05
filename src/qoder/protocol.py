@@ -37,7 +37,13 @@ from .constants import (
     SYSTEM_PROMPT,
     TASK_ID,
 )
-from .errors import QoderAuthError, QoderError, is_login_expired
+from .errors import (
+    QoderAuthError,
+    QoderError,
+    error_for_status,
+    is_login_expired,
+    raise_for_status,
+)
 
 TOOL_CALL_OPEN = "<tool_call>"
 TOOL_CALL_CLOSE = "</tool_call>"
@@ -637,17 +643,28 @@ async def translate_stream(
             outer = json.loads(payload)
         except ValueError:
             continue
+        if not isinstance(outer, dict):
+            continue
         if is_login_expired(outer):
             raise QoderAuthError(200, "Qoder says the login expired.")
+        raise_for_status(outer.get("statusCodeValue", 200), outer.get("body") or outer)
         inner = unwrap_sse_line(line)
         if inner is None:
+            if outer.get("message") or outer.get("error"):
+                raise error_for_status(502, outer)
             continue
         try:
-            json.loads(inner)
+            decoded = json.loads(inner)
         except ValueError:
             continue
-        if is_login_expired(inner):
+        if is_login_expired(decoded):
             raise QoderAuthError(200, "Qoder says the login expired.")
+        if (
+            isinstance(decoded, dict)
+            and "choices" not in decoded
+            and (decoded.get("message") or decoded.get("error"))
+        ):
+            raise error_for_status(502, decoded)
         for chunk in adapter.convert(inner):
             forwarded += 1
             yield chunk

@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from src.qoder import codec, protocol
-from src.qoder.errors import QoderAuthError, QoderError
+from src.qoder.errors import QoderAuthError, QoderError, QoderHTTPError, QoderQuotaError
 
 OPEN = protocol.TOOL_CALL_OPEN
 CLOSE = protocol.TOOL_CALL_CLOSE
@@ -492,6 +492,32 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
                     )
                 )
             )
+
+    async def test_sse_failures_are_classified_before_and_after_content(self) -> None:
+        cases = (
+            (
+                {"statusCodeValue": 503, "body": '{"message":"busy"}'},
+                QoderHTTPError,
+                503,
+            ),
+            (
+                {"statusCodeValue": 403, "body": '{"code":"112","message":"spent"}'},
+                QoderQuotaError,
+                429,
+            ),
+            ({"body": '{"code":"10605","message":"queued"}'}, QoderHTTPError, 503),
+            ({"code": "112", "message": "spent"}, QoderQuotaError, 429),
+        )
+        for envelope, error, status in cases:
+            for prefix in ([], [data_line(chunk("Partial answer"))]):
+                with self.subTest(envelope=envelope, after_content=bool(prefix)):
+                    with self.assertRaises(error) as caught:
+                        await collect(
+                            protocol.translate_stream(
+                                lines(*prefix, "data:" + json.dumps(envelope))
+                            )
+                        )
+                    self.assertEqual(caught.exception.status_code, status)
 
     async def test_a_200_with_no_reply_names_the_upstream_message(self) -> None:
         with self.assertRaises(QoderError) as caught:

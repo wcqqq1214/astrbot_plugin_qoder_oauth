@@ -4,15 +4,13 @@ from __future__ import annotations
 
 from contextlib import AsyncExitStack
 from copy import deepcopy
-from functools import wraps
 from inspect import iscoroutinefunction, signature
 
 from . import model_editor
 from .credential_store import CredentialError, account_sources
 from .provider_registry import ACCOUNTS_KEY, ROUTING_KEY
 
-_ORIGINAL = "_qoder_subscribe_original"
-_MISSING = object()
+_OPENAI_ORIGINAL = "_openai_subscribe_original"
 _HOOK = "ProviderConfigService.upsert_provider_source"
 
 
@@ -29,7 +27,7 @@ def check_hook():
     except ImportError:
         raise HookCompatibilityError(f"Unavailable critical hook: {_HOOK}") from None
     current = getattr(ProviderConfigService, "upsert_provider_source", None)
-    original = getattr(current, _ORIGINAL, current)
+    original = model_editor.hook_original(current)
     try:
         if not callable(current) or not iscoroutinefunction(original):
             raise TypeError
@@ -72,8 +70,6 @@ def block_writes(conf, provider_type, fixed_id, error):
     """Keep a failed startup from leaving subscription writes unprotected."""
     from astrbot.dashboard.services.config_service import ProviderConfigService
 
-    current = getattr(ProviderConfigService, "upsert_provider_source", _MISSING)
-    original = getattr(current, _ORIGINAL, current)
     try:
         check_hook()
     except HookCompatibilityError:
@@ -83,7 +79,7 @@ def block_writes(conf, provider_type, fixed_id, error):
 
     message = str(error)
 
-    async def blocked(service, *args, **kwargs):
+    async def blocked(original, service, *args, **kwargs):
         if service.config is conf:
             if scoped:
                 bound = signature(original).bind(service, *args, **kwargs)
@@ -98,17 +94,9 @@ def block_writes(conf, provider_type, fixed_id, error):
             raise HookCompatibilityError(message)
         return await original(service, *args, **kwargs)
 
-    setattr(blocked, _ORIGINAL, original)
-    ProviderConfigService.upsert_provider_source = blocked
-
-    def remove():
-        if ProviderConfigService.upsert_provider_source is blocked:
-            if original is _MISSING:
-                delattr(ProviderConfigService, "upsert_provider_source")
-            else:
-                ProviderConfigService.upsert_provider_source = original
-
-    return remove
+    return model_editor.install_hook(
+        ProviderConfigService, "upsert_provider_source", blocked, _OPENAI_ORIGINAL
+    )
 
 
 def install(coordinator, *, check_available=None):
@@ -118,10 +106,9 @@ def install(coordinator, *, check_available=None):
     Preserve current private records while accepting editable source settings.
     The account locks also protect token refreshes already in flight.
     """
-    ProviderConfigService, original = check_hook()
+    ProviderConfigService, _ = check_hook()
 
-    @wraps(original)
-    async def guarded(service, source_id, config, *args, **kwargs):
+    async def guarded(original, service, source_id, config, *args, **kwargs):
         registry = coordinator.providers
         if service.config is not coordinator.config():
             return await original(service, source_id, config, *args, **kwargs)
@@ -158,13 +145,13 @@ def install(coordinator, *, check_available=None):
             updated["key"] = ""
             return await original(service, source_id, updated, *args, **kwargs)
 
-    setattr(guarded, _ORIGINAL, original)
-    ProviderConfigService.upsert_provider_source = guarded
+    remove_source = model_editor.install_hook(
+        ProviderConfigService, "upsert_provider_source", guarded, _OPENAI_ORIGINAL
+    )
     remove_model_editor = model_editor.install(coordinator)
 
     def remove():
         remove_model_editor()
-        if ProviderConfigService.upsert_provider_source is guarded:
-            ProviderConfigService.upsert_provider_source = original
+        remove_source()
 
     return remove

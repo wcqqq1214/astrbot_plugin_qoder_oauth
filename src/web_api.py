@@ -132,7 +132,7 @@ async def _handle_device_start() -> Any:
     for existing_id, existing in live.items():
         if existing.status not in login.ACTIVE_STATUSES:
             continue
-        same_owner = secrets.compare_digest(existing.owner, owner)
+        same_owner = existing.owner == owner
         same_target = (
             creating and existing.creating and same_owner and existing.name == name
         ) or (not creating and existing.source_id == source_id)
@@ -154,9 +154,7 @@ async def _handle_device_start() -> Any:
         return _error_response("login_in_use", 409)
     if len(live) >= _MAX_LOGIN_SESSIONS:
         return _error_response("login_sessions_full", 429)
-    owner_sessions = sum(
-        secrets.compare_digest(session.owner, owner) for session in live.values()
-    )
+    owner_sessions = sum(session.owner == owner for session in live.values())
     if owner_sessions >= _MAX_LOGIN_SESSIONS_PER_USER:
         return _error_response("login_sessions_full_user", 429)
 

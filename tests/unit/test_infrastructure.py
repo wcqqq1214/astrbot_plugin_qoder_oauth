@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import stat
 import tempfile
 import unittest
+from functools import wraps
 from pathlib import Path
 
 from src.credential_seal import FernetCredentialSealer
@@ -14,6 +16,7 @@ from src.credential_store import (
     CredentialPersistenceError,
     CredentialSchemaError,
 )
+from src.model_editor import install_hook
 from src.provider_routing import (
     ROUTING_TIMEOUT_SECONDS,
     SOURCE_ATTEMPTS,
@@ -47,6 +50,72 @@ class RequestBudgetTest(unittest.TestCase):
         self.assertEqual(
             RoutingExhaustedError([], "startup_timeout").reason, "startup_timeout"
         )
+
+
+class HookCoexistenceTest(unittest.IsolatedAsyncioTestCase):
+    async def test_other_plugin_reload_preserves_one_current_callback(self) -> None:
+        for order in ("qo", "oq"):
+            with self.subTest(order=order):
+                await self.check_reload_order(order)
+
+    async def check_reload_order(self, order):
+        calls = []
+        locks = {name: asyncio.Lock() for name in order}
+
+        class Service:
+            async def save(self):
+                calls.append("host")
+
+        def other_install():
+            current = Service.save
+            original = getattr(current, "_openai_original", current)
+
+            @wraps(original)
+            async def other(service):
+                async with locks["o"]:
+                    calls.append("o")
+                    return await original(service)
+
+            other._openai_original = original
+            Service.save = other
+
+            def remove():
+                if Service.save is other:
+                    Service.save = original
+
+            return remove
+
+        generation = 0
+
+        def qoder_install():
+            nonlocal generation
+            generation += 1
+            label = f"q{generation}"
+
+            async def callback(original, service):
+                async with locks["q"]:
+                    calls.append(label)
+                    return await original(service)
+
+            return install_hook(Service, "save", callback, "_openai_original")
+
+        installers = {"q": qoder_install, "o": other_install}
+        removes = {name: installers[name]() for name in order}
+        for name in "qoqooq":
+            removes[name]()
+            removes[name] = installers[name]()
+            calls.clear()
+            async with asyncio.timeout(1):
+                await Service().save()
+            self.assertCountEqual(calls, [f"q{generation}", "o", "host"])
+        removes["q"]()
+        calls.clear()
+        await Service().save()
+        self.assertCountEqual(calls, ["o", "host"])
+        removes["q"] = qoder_install()
+        calls.clear()
+        await Service().save()
+        self.assertCountEqual(calls, [f"q{generation}", "o", "host"])
 
 
 class SealerTest(unittest.TestCase):

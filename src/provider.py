@@ -511,9 +511,9 @@ class ProviderQoder(Provider):
                         timeout=self.timeout,
                         on_open=on_stream_open,
                     ):
-                        emitted_chunk = True
                         chunks.append(chunk)
                         for response in self._chunk_responses(chunk):
+                            emitted_chunk = True
                             yield response
                     final = self._final_response(
                         chunks, model=model, with_tools=with_tools

@@ -4,36 +4,91 @@ from __future__ import annotations
 
 from copy import deepcopy
 from functools import wraps
-from inspect import signature
+from inspect import iscoroutinefunction, signature
 
-FIELD = "oauth_account_id"
-_ORIGINAL = "_qoder_subscribe_model_original"
+FIELD = "qoder_oauth_account_id"
+_STORED_FIELD = "oauth_account_id"
+_HOOKS = "_qoder_subscribe_hooks"
+
+
+def hook_original(current):
+    """Unwrap our own dispatcher, not its marker copied by another plugin."""
+    if getattr(current, "_qoder_hook_owner", None) is current:
+        return current.__wrapped__
+    return current
+
+
+def install_hook(service_class, name, callback, openai_marker):
+    """Keep one live Qoder callback when OpenAI wraps or reloads the same hook."""
+    hooks = getattr(service_class, _HOOKS, None)
+    if hooks is None:
+        hooks = {}
+        setattr(service_class, _HOOKS, hooks)
+    slot = hooks.get(name)
+    if slot is None:
+        slot = {"callback": callback, "wrappers": []}
+        hooks[name] = slot
+
+        def dispatch(original):
+            if iscoroutinefunction(original):
+
+                @wraps(original, updated=())
+                async def wrapper(*args, **kwargs):
+                    active = slot["callback"]
+                    if active is None:
+                        return await original(*args, **kwargs)
+                    return await active(original, *args, **kwargs)
+
+            else:
+
+                @wraps(original, updated=())
+                def wrapper(*args, **kwargs):
+                    active = slot["callback"]
+                    if active is None:
+                        return original(*args, **kwargs)
+                    return active(original, *args, **kwargs)
+
+            wrapper._qoder_hook_owner = wrapper
+            slot["wrappers"].append(wrapper)
+            return wrapper
+
+        original = getattr(service_class, name)
+        wrapper = dispatch(original)
+        # OpenAI's unchanged reload removes its own old hook via this marker.
+        # Give it a Qoder bridge around that original, not the bare host method.
+        openai_original = getattr(original, openai_marker, None)
+        if openai_original is not None:
+            setattr(wrapper, openai_marker, dispatch(openai_original))
+        setattr(service_class, name, wrapper)
+    else:
+        slot["callback"] = callback
+
+    def remove():
+        if slot["callback"] is not callback:
+            return
+        slot["callback"] = None
+        current = getattr(service_class, name)
+        if current in slot["wrappers"]:
+            setattr(service_class, name, current.__wrapped__)
+            hooks.pop(name)
+
+    return remove
 
 
 def install(coordinator):
     from astrbot.dashboard.services.config_service import ProviderConfigService
 
-    originals = {}
-    wrappers = {}
+    removers = []
 
     def owned(model):
         return model.get("provider_source_id") == coordinator.default_source_id
 
     def decorate(model):
         if owned(model):
-            model.setdefault(
-                FIELD,
-                coordinator.providers.routing().get("models", {}).get(model["id"], ""),
-            )
+            model[FIELD] = coordinator.providers.model_binding(model["id"]) or ""
 
-    original_schema = getattr(
-        ProviderConfigService.get_provider_schema,
-        _ORIGINAL,
-        ProviderConfigService.get_provider_schema,
-    )
-
-    def schema(service):
-        result = original_schema(service)
+    def schema(original, service):
+        result = original(service)
         if service.config is not coordinator.config():
             return result
         result = deepcopy(result)
@@ -52,57 +107,61 @@ def install(coordinator):
             decorate(model)
         return result
 
-    wrappers["get_provider_schema"] = schema
-    originals["get_provider_schema"] = original_schema
+    removers.append(
+        install_hook(
+            ProviderConfigService,
+            "get_provider_schema",
+            schema,
+            "_openai_subscribe_model_original",
+        )
+    )
+
+    async def save(original, service, *args, **kwargs):
+        if service.config is not coordinator.config():
+            return await original(service, *args, **kwargs)
+        bound = signature(original).bind(service, *args, **kwargs)
+        config = bound.arguments["config"]
+        source_id = bound.arguments.get("source_id")
+        current = next(
+            (
+                m
+                for m in coordinator.config().get("provider", [])
+                if m.get("id") == bound.arguments.get("provider_id")
+            ),
+            {},
+        )
+        if not (
+            owned(config)
+            or owned(current)
+            or source_id == coordinator.default_source_id
+        ):
+            return await original(service, *args, **kwargs)
+        config = deepcopy(config)
+        if FIELD in config:
+            config[_STORED_FIELD] = config.pop(FIELD)
+        bound.arguments["config"] = config
+        async with coordinator.providers.lock:
+            if coordinator.check_write is not None:
+                coordinator.check_write()
+            account = config.get(_STORED_FIELD)
+            if account is not None and not isinstance(account, str):
+                raise ValueError("Invalid subscription account ID.")
+            if account:
+                coordinator.source(account)
+            return await original(*bound.args, **bound.kwargs)
 
     for name in ("create_provider", "update_provider"):
-        original = getattr(ProviderConfigService, name)
-        original = getattr(original, _ORIGINAL, original)
-        originals[name] = original
-
-        def wrap(original, name):
-            @wraps(original)
-            async def save(service, *args, **kwargs):
-                if service.config is not coordinator.config():
-                    return await original(service, *args, **kwargs)
-                bound = signature(original).bind(service, *args, **kwargs)
-                config = bound.arguments["config"]
-                source_id = bound.arguments.get("source_id")
-                current = next(
-                    (
-                        m
-                        for m in coordinator.config().get("provider", [])
-                        if m.get("id") == bound.arguments.get("provider_id")
-                    ),
-                    {},
-                )
-                if not (
-                    owned(config)
-                    or owned(current)
-                    or source_id == coordinator.default_source_id
-                ):
-                    return await original(service, *args, **kwargs)
-                async with coordinator.providers.lock:
-                    if coordinator.check_write is not None:
-                        coordinator.check_write()
-                    account = config.get(FIELD)
-                    if account is not None and not isinstance(account, str):
-                        raise ValueError("Invalid subscription account ID.")
-                    if account:
-                        coordinator.source(account)
-                    return await original(service, *args, **kwargs)
-
-            return save
-
-        wrappers[name] = wrap(original, name)
-
-    for name, wrapper in wrappers.items():
-        setattr(wrapper, _ORIGINAL, originals[name])
-        setattr(ProviderConfigService, name, wrapper)
+        removers.append(
+            install_hook(
+                ProviderConfigService,
+                name,
+                save,
+                "_openai_subscribe_model_original",
+            )
+        )
 
     def remove():
-        for name, wrapper in wrappers.items():
-            if getattr(ProviderConfigService, name) is wrapper:
-                setattr(ProviderConfigService, name, originals[name])
+        for remove_hook in removers:
+            remove_hook()
 
     return remove

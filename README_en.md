@@ -88,6 +88,8 @@ Quota can also be queried with the `/qoder_usage` command; see [Commands](#comma
 | `403` plan or account unsupported | This model may not be included in the account's plan | No retry and no account switch. |
 | `429` quota window used up | The quota window is used up; wait for it to reset or switch accounts | Marks the account as cooling and stops calling it; automatic fallback tries the next account. |
 
+Qoder's business error codes take precedence: `10605` means queued or temporarily busy, and quota codes mean exhausted credits, even when the HTTP status is `403`. Errors inside the stream receive the same handling. A fresh quota reading with available credits clears the cooldown after a top-up.
+
 ## Commands
 
 `/qoder_login` requires administrator permissions.

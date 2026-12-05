@@ -151,8 +151,14 @@ async def fetch_source_usage(
 ) -> dict[str, Any]:
     """Read an account's quota, renewing the token the endpoint refused once."""
     coordinator = runtime.get_coordinator()
+    snapshot = coordinator.read_snapshot(source_id)
     try:
-        usage = await coordinator.get_usage(source_id, fetch_usage)
+        # An older positive cache must not undo a cooldown from a newer 429.
+        usage = await coordinator.get_usage(
+            source_id,
+            fetch_usage,
+            force_refresh=snapshot.cooldown_until is not None,
+        )
     except QoderAuthError:
         # The endpoint can reject a token before its own expiry. The quota call
         # uses the device token when an account has one, so renew that first.
@@ -170,6 +176,10 @@ async def fetch_source_usage(
             cooldown_until_from_usage(usage)
             or int(time.time()) + PROVISIONAL_COOLDOWN_SECONDS,
         )
+    elif snapshot.cooldown_until is not None and any(
+        pool["remaining"] > 0 for pool in usage["pools"]
+    ):
+        await coordinator.mark_cooling(source_id, None)
     return usage
 
 

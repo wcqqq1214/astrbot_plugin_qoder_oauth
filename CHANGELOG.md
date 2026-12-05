@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased]
+
+### 修复
+
+- 修复长对话请求编码阻塞事件循环，保持 Qoder 线缆格式不变。
+- 首次登录自动设置默认账号；设备授权重复登录更新已有账号，并支持非 ASCII Dashboard 用户名。
+- 修复与 OpenAI OAuth 插件共存时的热重载配置保护与模型账号选择器冲突。
+- 正确处理 SSE 内错误及 Qoder 排队、额度业务码；空元数据块不再禁用重试。
+- 恢复模型目录故障时的默认模型调用，并在查到恢复的额度后解除冷却。
+
+### Fixed
+
+- Prevent long-conversation request encoding from blocking the event loop without changing Qoder's wire format.
+- Select the first signed-in account as default, update existing accounts on repeated device sign-in, and support non-ASCII dashboard usernames.
+- Preserve configuration guards and account selectors when reloading alongside the OpenAI OAuth plugin.
+- Handle SSE errors and Qoder's queue/quota codes; metadata-only chunks no longer disable retries.
+- Keep the default model usable during catalogue failures and clear cooldowns when fresh quota shows available credits.
+
 ## [v0.1.0] - 2026-12-04
 
 ### 新增

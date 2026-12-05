@@ -695,7 +695,7 @@ class CredentialCoordinator:
         reason: str = "usage_limit_reached",
         expected_job_token: str | None = None,
     ) -> CredentialSnapshot:
-        """Persist a quota cooldown without overwriting a newer login."""
+        """Persist or clear a quota cooldown without overwriting a newer login."""
         resolved_source_id = source_id or self.default_source_id
         async with self.source_lock(resolved_source_id):
             source = self.source(resolved_source_id)
@@ -705,14 +705,17 @@ class CredentialCoordinator:
             creds = parse_credentials(source.get("key"), self.sealer)
             if cooldown_until is not None:
                 creds["cooldown_until"] = cooldown_until
+                creds["cooldown_reason"] = reason
             else:
                 creds.pop("cooldown_until", None)
-            creds["cooldown_reason"] = reason
+                creds.pop("cooldown_reason", None)
             persisted = await self._persist(resolved_source_id, source, creds)
-            self._states[resolved_source_id] = CredentialStatus(
-                "cooling",
-                persisted.cooldown_until,
-                persisted.cooldown_reason,
+            self._states[resolved_source_id] = (
+                CredentialStatus(
+                    "cooling", persisted.cooldown_until, persisted.cooldown_reason
+                )
+                if cooldown_until is not None
+                else CredentialStatus("ready")
             )
             return persisted
 

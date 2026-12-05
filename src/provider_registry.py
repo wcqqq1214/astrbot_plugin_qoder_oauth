@@ -486,9 +486,26 @@ class ProviderRegistry:
             mode = stored.get("credential_mode")
             source["credential_mode"] = mode if mode in CREDENTIAL_MODES else DEVICE
             source["key"] = dump_credentials(stored, self.coordinator.sealer)
-            if creating:
-                sources.append(source)
-            await self._save(previous)
+            gateway = self.gateway()
+            if (
+                creating
+                and gateway is not None
+                and not self.routing().get("default_account_id")
+            ):
+                routing = deepcopy(self.routing())
+                routing["default_account_id"] = source_id
+                self._pending_routing = deepcopy(self.routing())
+                try:
+                    await self._commit_configuration(
+                        {ACCOUNTS_KEY: [*sources, source], ROUTING_KEY: routing},
+                        target=gateway,
+                    )
+                finally:
+                    self._pending_routing = None
+            else:
+                if creating:
+                    sources.append(source)
+                await self._save(previous)
             self.coordinator.forget(source_id)
 
     async def edit(

@@ -38,7 +38,7 @@ Each account record keeps the job token, job refresh token and expiry, the Perso
 
 Each account's `key` is sealed at rest as an `enc:v1:` Fernet token using `credential.key` in the plugin data directory (or `QODER_OAUTH_CREDENTIAL_KEY_FILE`). Plaintext records are sealed once at startup.
 
-Subscription models also expose `oauth_account_id` in AstrBot's model editor (`""` follows the default account; an account ID pins the model). When present, `oauth_account_id` overrides `oauth_routing.models`; the routing API reads both and keeps `oauth_account_id` synchronized on writes.
+Subscription models persist `oauth_account_id` (`""` follows the default account; an account ID pins the model). AstrBot's model editor exposes it through the Qoder-specific `qoder_oauth_account_id` field, translated on save so it does not collide with the OpenAI OAuth plugin's selector. When present, the stored `oauth_account_id` overrides `oauth_routing.models`; the routing API reads both and keeps `oauth_account_id` synchronized on writes.
 
 ### Migration and source guard
 
@@ -67,7 +67,7 @@ The quota endpoint prefers a live device token and falls back to the job token. 
 - **fixed** (default): the account bound to the model is the only candidate.
 - **auto**: the bound account is tried first, then the other enabled accounts in list order.
 
-An automatic request has a 120-second budget for finding an account that accepts it. Once a stream opens, the model may think longer than that. An account that fails after output has started ends the request instead of switching. Each candidate gets at most `SOURCE_ATTEMPTS` attempts within AstrBot's `request_max_retries` budget. A `403` is never retried or routed around.
+An automatic request has a 120-second budget for finding an account that accepts it. Once a stream opens, the model may think longer than that. An account that fails after output has started ends the request instead of switching. Each candidate gets at most `SOURCE_ATTEMPTS` attempts within AstrBot's `request_max_retries` budget. Qoder's business codes take precedence over HTTP and SSE status codes: `10605` is a temporary failure and quota codes enter cooldown. A remaining `403` is a plan refusal and is never retried or routed around. Metadata-only stream chunks do not disable retries. A fresh quota reading that reports available credits clears an existing cooldown.
 
 | Failure | Reason reported | Account state |
 | --- | --- | --- |

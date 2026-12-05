@@ -19,6 +19,8 @@ alphabet raises :class:`CodecError` instead of decoding as ``-1``.
 
 from __future__ import annotations
 
+import base64
+
 #: The custom base64 alphabet (64 characters, all distinct).
 BODY_ALPHABET = "_doRTgHZBKcGVjlvpC,@aFSx#DPuNJme&i*MzLOEn)sUrthbf%Y^w.(kIQyXqWA!"
 #: The pad character: it occupies a slot and contributes no data.
@@ -29,40 +31,19 @@ BODY_EXCLAMATION = "!"
 BODY_PAD_VALUE = 63
 
 _ALPHABET_INDEX = {char: index for index, char in enumerate(BODY_ALPHABET)}
+_ENCODE_TABLE = bytes.maketrans(
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",
+    (BODY_ALPHABET + BODY_PAD).encode("ascii"),
+)
 
 
 class CodecError(ValueError):
     """The wire body is not valid Qoder custom base64."""
 
 
-def _emit(value: int) -> str:
-    """The alphabet character for a 6-bit ``value``."""
-    if value == BODY_PAD_VALUE:
-        return BODY_EXCLAMATION
-    return BODY_ALPHABET[value]
-
-
 def segment_encode(data: bytes) -> str:
-    """Encode ``data`` as one custom-base64 segment.
-
-    Bytes become 6-bit groups, most significant bit first, mapped through the
-    alphabet. A final partial group is zero-padded into one character, and the
-    character count is padded to a multiple of four with ``$``.
-    """
-    out: list[str] = []
-    acc = 0
-    bits = 0
-    for byte in data:
-        acc = (acc << 8) | byte
-        bits += 8
-        while bits >= 6:
-            bits -= 6
-            out.append(_emit((acc >> bits) & 0x3F))
-    if bits > 0:
-        out.append(_emit((acc << (6 - bits)) & 0x3F))
-    while len(out) % 4:
-        out.append(BODY_PAD)
-    return "".join(out)
+    """Encode standard base64 with Qoder's alphabet and ``$`` padding."""
+    return base64.b64encode(data).translate(_ENCODE_TABLE).decode("ascii")
 
 
 def _group_bytes(group: str) -> bytes:
