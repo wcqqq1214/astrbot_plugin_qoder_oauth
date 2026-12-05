@@ -34,7 +34,7 @@ from .constants import (
     ROUTING_TIER_KEYS,
 )
 from .cosy import QoderUser, build_headers
-from .errors import QoderError, raise_for_status
+from .errors import QoderAuthError, QoderError, is_login_expired, raise_for_status
 
 _MODELS_TIMEOUT = 10.0
 
@@ -505,4 +505,8 @@ async def fetch_models(
     )
     if response.status_code < 200 or response.status_code >= 300:
         raise_for_status(response.status_code, response.text)
+    if is_login_expired(response.text):
+        # Qoder answers an expired login with HTTP 200 and a body the parser
+        # would read as a listing with no models in it.
+        raise QoderAuthError(response.status_code, "Qoder says the login expired.")
     return parse_models(response.text)

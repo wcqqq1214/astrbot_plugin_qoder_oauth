@@ -11,7 +11,7 @@ import httpx
 
 from src.qoder import models
 from src.qoder.cosy import QoderUser
-from src.qoder.errors import QoderError, QoderPlanError
+from src.qoder.errors import QoderAuthError, QoderError, QoderPlanError
 
 USER = QoderUser(uid="u-1", token="jt-1", machine_id="m-1")
 
@@ -231,6 +231,11 @@ class FetchModelsTest(unittest.IsolatedAsyncioTestCase):
             await self._fetch(lambda request: httpx.Response(403, text="{}"))
         with self.assertRaises(QoderError):
             await self._fetch(lambda request: httpx.Response(500, text="oops"))
+
+    async def test_an_expired_login_is_not_read_as_an_empty_listing(self) -> None:
+        expired = {"code": "105", "message": "Login expired"}
+        with self.assertRaises(QoderAuthError):
+            await self._fetch(lambda request: httpx.Response(200, json=expired))
 
 
 if __name__ == "__main__":
