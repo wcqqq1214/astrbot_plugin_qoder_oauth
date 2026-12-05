@@ -33,7 +33,7 @@ _session_language: ContextVar[str | None] = ContextVar(
 _CATALOGUE: dict[str, dict[str, str]] = {
     "zh-CN": {
         "error.empty_reply": "Qoder 返回了空回复，请重试。",
-        "error.media_unsupported": "Qoder 插件暂不支持图片或语音输入，请发送纯文本。",
+        "error.media_unsupported": "Qoder 插件暂不支持语音输入，请发送文字或图片。",
         "login.delete_pat_message": "请立即删除包含 PAT 的那条消息。",
         "error.reauth_required": "登录凭据已失效，请在插件详情页重新登录。",
         "error.plan_unsupported": "Qoder 拒绝了请求：当前账号或套餐可能不支持该模型。",
@@ -97,7 +97,7 @@ _CATALOGUE: dict[str, dict[str, str]] = {
     },
     "en-US": {
         "error.empty_reply": "Qoder returned an empty reply. Try again.",
-        "error.media_unsupported": "This plugin does not accept image or audio input. Send text only.",
+        "error.media_unsupported": "This plugin does not accept audio input. Send text or images.",
         "login.delete_pat_message": "Delete the message that contains the PAT now.",
         "error.reauth_required": "Session expired. Sign in again on the plugin page.",
         "error.plan_unsupported": "Qoder refused the request: this model may not be included in the account's plan.",
@@ -161,7 +161,7 @@ _CATALOGUE: dict[str, dict[str, str]] = {
     },
     "ru-RU": {
         "error.empty_reply": "Qoder вернул пустой ответ. Повторите попытку.",
-        "error.media_unsupported": "Этот плагин не принимает изображения и аудио. Отправляйте только текст.",
+        "error.media_unsupported": "Этот плагин не принимает аудио. Отправляйте текст или изображения.",
         "login.delete_pat_message": "Удалите сообщение с PAT.",
         "error.reauth_required": "Сеанс истёк. Войдите снова на странице плагина.",
         "error.plan_unsupported": "Qoder отклонил запрос: эта модель может не входить в тариф аккаунта.",
@@ -225,7 +225,7 @@ _CATALOGUE: dict[str, dict[str, str]] = {
     },
     "ja-JP": {
         "error.empty_reply": "Qoder が空の応答を返しました。再試行してください。",
-        "error.media_unsupported": "このプラグインは画像や音声の入力を受け付けません。テキストのみ送信してください。",
+        "error.media_unsupported": "このプラグインは音声入力を受け付けません。テキストまたは画像を送信してください。",
         "login.delete_pat_message": "PAT を含むメッセージをすぐに削除してください。",
         "error.reauth_required": "セッションの有効期限が切れました。プラグインページで再ログインしてください。",
         "error.plan_unsupported": "Qoder がリクエストを拒否しました。このモデルはアカウントのプランに含まれていない可能性があります。",

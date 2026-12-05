@@ -56,6 +56,11 @@ from astrbot_plugin_qoder_oauth.src.qoder.errors import QoderPlanError
 PT = runtime.PROVIDER_TYPE
 MODEL_ID = "qoder/qfmodel"
 FAR = 4_000_000_000
+#: A 1x1 PNG, as a data URL.
+IMAGE = (
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
+    "AAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
 USAGE_ENVELOPE = {
     "displayMode": "qoder",
     "qoderUsage": {
@@ -388,14 +393,43 @@ class StreamingTest(PluginTestCase):
         response = await instance.text_chat(prompt="hi", contexts=[])
         self.assertEqual(self.chain_text(response), "Hello")
 
-    async def test_media_input_is_refused_before_the_call(self) -> None:
+    async def test_audio_input_is_refused_before_the_call(self) -> None:
         instance = self.make_provider()
         with self.assertRaises(Exception) as caught:
-            await self.stream(instance, prompt="look", image_urls=["https://x/y.png"])
+            await self.stream(instance, prompt="listen", audio_urls=["https://x/y.wav"])
         self.assertEqual(
             str(caught.exception), messages.text("error.media_unsupported")
         )
         self.assertEqual(self.qoder.chat_calls, 0)
+
+    async def test_images_reach_the_wire(self) -> None:
+        instance = self.make_provider()
+        await self.stream(
+            instance,
+            prompt="what colour is this?",
+            image_urls=[IMAGE],
+            contexts=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": "earlier"},
+                        {"type": "image_url", "image_url": {"url": IMAGE}},
+                    ],
+                }
+            ],
+        )
+        body = json.loads(self.qoder.chat_bodies()[-1])
+        history, current = [m for m in body["messages"] if m["role"] == "user"]
+        self.assertEqual(
+            [block["type"] for block in current["content"]], ["text", "image_url"]
+        )
+        self.assertTrue(
+            current["content"][1]["image_url"]["url"].startswith("data:image/")
+        )
+        self.assertEqual(
+            [block["type"] for block in history["content"]], ["text", "image_url"]
+        )
+        self.assertEqual(history["content"][1]["image_url"]["url"], IMAGE)
 
     async def test_the_catalogue_lists_routable_models(self) -> None:
         instance = self.make_provider()

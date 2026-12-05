@@ -15,7 +15,12 @@ from astrbot.api import logger
 from astrbot.api.event import MessageChain
 from astrbot.core.agent.message import TextPart
 from astrbot.core.message.components import Plain
-from astrbot.core.provider.entities import LLMResponse, TokenUsage, ToolCallsResult
+from astrbot.core.provider.entities import (
+    LLMResponse,
+    ProviderRequest,
+    TokenUsage,
+    ToolCallsResult,
+)
 from astrbot.core.provider.provider import Provider
 from astrbot.core.provider.register import (
     provider_cls_map,
@@ -61,10 +66,10 @@ _DEFAULT_TIMEOUT_SECONDS = 120
 
 
 class UnsupportedMediaError(QoderError):
-    """The request carried image or audio input, which this plugin cannot send."""
+    """The request carried audio input, which Qoder's chat endpoint cannot take."""
 
     message_key = "error.media_unsupported"
-    default_message = "This plugin does not accept image or audio input."
+    default_message = "This plugin does not accept audio input."
 
 
 class EmptyReplyError(QoderError):
@@ -233,68 +238,78 @@ class ProviderQoder(Provider):
 
     # --- request shaping ------------------------------------------------------
 
-    def _text_of(self, content: Any) -> tuple[str, int]:
-        """The text of a message content field, and how many parts were dropped."""
+    def _block(self, part: Any) -> dict[str, Any] | None:
+        """The Qoder content block one message part maps to, if it maps to any.
+
+        Qoder's gateway refuses a content block it does not know, so a part
+        that is neither text nor an image has no block.
+        """
+        if isinstance(part, str):
+            return {"type": "text", "text": part}
+        if isinstance(part, TextPart):
+            return {"type": "text", "text": part.text}
+        if not isinstance(part, dict):
+            return None
+        kind = part.get("type")
+        if kind == "text" and isinstance(part.get("text"), str):
+            return {"type": "text", "text": part["text"]}
+        if kind == "image_url" and isinstance(part.get("image_url"), dict):
+            url = part["image_url"].get("url")
+            if isinstance(url, str):
+                return {"type": "image_url", "image_url": {"url": url}}
+        return None
+
+    def _content_blocks(self, content: Any) -> tuple[list[dict[str, Any]], int]:
+        """The blocks of a message content field, and how many parts were dropped."""
         if content is None:
-            return "", 0
+            return [], 0
         if isinstance(content, str):
-            return content, 0
-        if not isinstance(content, list):
-            return str(content), 0
-        texts: list[str] = []
+            return [{"type": "text", "text": content}], 0
+        blocks: list[dict[str, Any]] = []
         dropped = 0
         for part in content:
-            if isinstance(part, str):
-                texts.append(part)
-            elif isinstance(part, dict) and part.get("type") == "text":
-                text = part.get("text")
-                if isinstance(text, str):
-                    texts.append(text)
-                else:
-                    dropped += 1
-            elif isinstance(part, TextPart):
-                texts.append(part.text)
-            else:
+            block = self._block(part)
+            if block is None:
                 dropped += 1
-        return "\n".join(texts), dropped
+            else:
+                blocks.append(block)
+        return blocks, dropped
 
-    def _plain_message(self, message: dict[str, Any]) -> tuple[dict[str, Any], int]:
-        """One history message with its content flattened to text."""
-        content, dropped = self._text_of(message.get("content"))
-        plain = {key: value for key, value in message.items() if key != "content"}
-        plain["content"] = content
-        return plain, dropped
+    def _blocks_message(self, message: dict[str, Any]) -> tuple[dict[str, Any], int]:
+        """One history message with its content as text and image blocks."""
+        blocks, dropped = self._content_blocks(message.get("content"))
+        shaped = {key: value for key, value in message.items() if key != "content"}
+        shaped["content"] = blocks
+        return shaped, dropped
 
-    def _build_messages(
+    async def _build_messages(
         self,
         prompt: str | None,
         contexts: list[dict] | list[Any] | None,
         system_prompt: str | None,
         tool_calls_result: ToolCallsResult | list[ToolCallsResult] | None,
         extra_user_content_parts: list[Any] | None,
+        image_urls: list[str] | None,
     ) -> list[dict[str, Any]]:
         messages: list[dict[str, Any]] = []
         dropped = 0
         for message in self._ensure_message_to_dicts(contexts):
             if not isinstance(message, dict):
                 continue
-            plain, lost = self._plain_message(message)
+            shaped, lost = self._blocks_message(message)
             dropped += lost
-            messages.append(plain)
-        if prompt is not None or extra_user_content_parts:
-            texts = [prompt or ""]
-            for part in extra_user_content_parts or []:
-                if isinstance(part, TextPart):
-                    texts.append(part.text)
-                elif isinstance(part, dict) and part.get("type") == "text":
-                    text = part.get("text")
-                    if isinstance(text, str):
-                        texts.append(text)
-                else:
-                    dropped += 1
-            messages.append(
-                {"role": "user", "content": "\n".join(text for text in texts if text)}
-            )
+            messages.append(shaped)
+        if prompt is not None or image_urls or extra_user_content_parts:
+            # AstrBot resolves every image reference (a local path, an http
+            # address, a data URL) to the data URL Qoder's gateway can read.
+            assembled = await ProviderRequest(
+                prompt=prompt,
+                image_urls=list(image_urls or []),
+                extra_user_content_parts=list(extra_user_content_parts or []),
+            ).assemble_context()
+            blocks, lost = self._content_blocks(assembled.get("content"))
+            dropped += lost
+            messages.append({"role": "user", "content": blocks})
         if system_prompt:
             messages.insert(0, {"role": "system", "content": system_prompt})
         if tool_calls_result:
@@ -305,12 +320,13 @@ class ProviderQoder(Provider):
             )
             for result in results:
                 for message in result.to_openai_messages():
-                    plain, lost = self._plain_message(message)
+                    shaped, lost = self._blocks_message(message)
                     dropped += lost
-                    messages.append(plain)
+                    messages.append(shaped)
         if dropped:
             logger.warning(
-                "Qoder chat is text-only; dropped %s non-text content part(s).", dropped
+                "Qoder dropped %s content part(s) that are neither text nor images.",
+                dropped,
             )
         return messages
 
@@ -779,15 +795,16 @@ class ProviderQoder(Provider):
         )
         emitted = False
         try:
-            if image_urls or audio_urls:
+            if audio_urls:
                 raise UnsupportedMediaError()
             payload: dict[str, Any] = {
-                "messages": self._build_messages(
+                "messages": await self._build_messages(
                     prompt,
                     contexts,
                     system_prompt,
                     tool_calls_result,
                     extra_user_content_parts,
+                    image_urls,
                 ),
                 "model": self._effective_model(model),
             }

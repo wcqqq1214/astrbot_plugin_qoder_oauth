@@ -37,7 +37,7 @@
 
 ---
 
-使用 Qoder 国际站（qoder.com）订阅内置的额度，不消耗 API 余额。需要 **AstrBot 4.30.3+**、Python 3.12+ 和一个 Qoder 订阅账号。只支持 Qoder 国际站和文本对话：Qoder CN、Qoder Teams、千问办公以及图片、音频输入都不支持。
+使用 Qoder 国际站（qoder.com）订阅内置的额度，不消耗 API 余额。需要 **AstrBot 4.30.3+**、Python 3.12+ 和一个 Qoder 订阅账号。只支持 Qoder 国际站：Qoder CN、Qoder Teams、千问办公以及音频输入都不支持；图片输入可用。
 
 > [!WARNING]
 > 本插件通过 Qoder 官方客户端的私有接口使用订阅额度，并非官方公开的 API，可能违反 Qoder 的服务条款并导致账号被限制或封禁，详见[风险提示](#风险提示)。

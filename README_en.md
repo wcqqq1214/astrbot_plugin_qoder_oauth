@@ -37,7 +37,7 @@
 
 ---
 
-Uses the quota included with a Qoder international site (qoder.com) subscription rather than an API balance. Requires **AstrBot 4.30.3+**, Python 3.12+ and a Qoder subscription account. Only the international site and text chat are supported: Qoder CN, Qoder Teams, QwenWork, and image or audio input are not.
+Uses the quota included with a Qoder international site (qoder.com) subscription rather than an API balance. Requires **AstrBot 4.30.3+**, Python 3.12+ and a Qoder subscription account. Only the international site is supported: Qoder CN, Qoder Teams, QwenWork and audio input are not; image input works.
 
 > [!WARNING]
 > This plugin spends subscription quota through the private endpoints of Qoder's own client rather than an official Qoder API, which may violate Qoder's Terms of Service and get your account restricted or banned; see the [risk notice](#risk-notice).

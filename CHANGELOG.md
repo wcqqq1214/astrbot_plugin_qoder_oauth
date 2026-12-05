@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 支持图片输入：图片以 `image_url` 内容块发给 Qoder，本地路径与 http 地址由 AstrBot 解析为 data URL，历史消息中的图片也会保留。音频输入仍不支持。
+
 ### 变更
 
 - 请求按模型目录声明每个模型的能力：上下文窗口、思考档位与开关、视觉与推理标记，不再对所有模型写死 200K 上下文和 medium 思考档；`custom_extra_body` 可覆盖 `context_length`。
@@ -13,6 +17,10 @@
 - 修复与 OpenAI OAuth 插件共存时的热重载配置保护与模型账号选择器冲突。
 - 正确处理 SSE 内错误及 Qoder 排队、额度业务码；空元数据块不再禁用重试。
 - 恢复模型目录故障时的默认模型调用，并在查到恢复的额度后解除冷却。
+
+### Added
+
+- Image input: images are sent to Qoder as `image_url` content blocks, with AstrBot resolving local paths and http addresses to data URLs, and images in the conversation history are kept. Audio input is still unsupported.
 
 ### Changed
 
