@@ -492,7 +492,6 @@ assert.match(text("usage-result"), /credits/);
 assert.match(text("usage-result"), /小时后到期/);
 assert.equal(text("plan"), "Pro");
 assert.equal(ids.get("plan").hidden, false);
-assert.equal(ids.get("quota-policy").hidden, true);
 assert.equal(text("account-status"), "已登录");
 assert.equal(ids.get("notice").hidden, true);
 
@@ -515,10 +514,6 @@ await page.queryUsage();
 assert.equal(ids.get("usage-result").children.length, 2);
 assert.match(text("usage-result"), /已用尽/);
 assert.match(ids.get("usage-result").children[0].className, /exhausted/);
-assert.equal(
-  text("quota-policy"),
-  `整个额度包将于 ${expectedStamp(laterReset)} 重置。`,
-);
 assert.ok(text("notice-text").includes(expectedStamp(laterReset)), "the envelope reset drives the notice");
 assert.match(text("notice-text"), /绑定模型不会自动切换账号/);
 

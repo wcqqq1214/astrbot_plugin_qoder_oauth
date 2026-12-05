@@ -560,11 +560,6 @@ summary:focus-visible {
   font-weight: 400;
   color: var(--muted);
 }
-.quota-note {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--muted);
-}
 .notice {
   display: flex;
   align-items: flex-start;

@@ -421,7 +421,6 @@ function showUsageMessage(panel, key) {
   }
   panel.usageResult.replaceChildren(message);
   panel.elements["plan"].hidden = true;
-  panel.quotaPolicy.hidden = true;
 }
 
 function clearUsage(panel, key) {
@@ -538,11 +537,6 @@ function renderUsage(panel, result) {
   const plan = String(usage.plan || "");
   panel.elements["plan"].textContent = plan;
   panel.elements["plan"].hidden = !plan;
-  const envelope = msToSeconds(usage.until_ms);
-  panel.quotaPolicy.hidden = envelope === null;
-  panel.quotaPolicy.textContent = panel.quotaPolicy.hidden
-    ? ""
-    : t.envelopeResets(formatAbsolute(envelope));
   updateNotice(panel);
 }
 
@@ -610,7 +604,7 @@ function createPanel() {
   const body = element("div", "editor-body");
   const list = element("div", "quota-list");
   list.setAttribute("aria-live", "polite");
-  list.append(make("div", "usage-result", "quota-rows"), make("p", "quota-policy", "quota-note"));
+  list.append(make("div", "usage-result", "quota-rows"));
   const notice = make("p", "notice", "notice");
   notice.setAttribute("role", "status");
   notice.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
@@ -619,7 +613,7 @@ function createPanel() {
   detail.append(heading, body);
   return {
     elements, detail, accountStatus: elements["account-status"],
-    usageResult: elements["usage-result"], quotaPolicy: elements["quota-policy"], notice,
+    usageResult: elements["usage-result"], notice,
     account: {}, expanded: false, lastUsage: null, shownRevision: null,
     usageMessage: "loading", generation: 0, promise: null,
   };
