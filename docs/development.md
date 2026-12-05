@@ -14,7 +14,7 @@
 - `login.py`, `usage.py`, `messages.py`: PAT and device login sessions, quota queries and cooldown calculation, localized chat replies.
 - `web_api.py`: authenticated WebUI endpoints under `/astrbot_plugin_qoder_oauth/`.
 
-WebUI assets live under `pages/providers/` (translations in `strings.js`, the Qoder mark in `icons/`). See [the routing & API guide](provider-routing-api.md) for endpoint and dispatch details.
+WebUI assets live under `pages/providers/` (translations in `strings.js`, the Qoder mark inline in `index.html`). See [the routing & API guide](provider-routing-api.md) for endpoint and dispatch details.
 
 AstrBot's own translations for the plugin (list metadata, page title and description, settings labels) live in `.astrbot-plugin/i18n/` for `zh-CN`, `en-US`, `ru-RU` and `ja-JP`. `tests/view_test.mjs` keeps them in step with `metadata.yaml`, `_conf_schema.json` and the page dictionary, so update all of them together.
 

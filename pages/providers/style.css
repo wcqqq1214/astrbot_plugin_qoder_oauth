@@ -1,25 +1,22 @@
 /* Color roles mirror the AstrBot dashboard theme (dashboard/src/theme
    LightTheme.ts / DarkTheme.ts) and follow host-injected --astrbot-color-*
    tokens when present, falling back to the standalone palette on older AstrBot
-   versions: white / #1a1a1a backgrounds, outlined flat cards with an 8px
-   radius, the primary blue for actions and progress, and Vuetify-style "tonal"
-   fills (the role color at ~12%). Status text uses a darkened tone of
-   AstrBot's success/warning/error so it stays readable on light surfaces; fills
-   and dots use the original colors. */
+   versions. The accent is the host's primary: it fills the primary action and
+   the switch, marks links, focus rings and the quota bars, and colour
+   elsewhere is status only. Surfaces stay flat, separated by a quiet 1px line. */
 :root {
   --bg: var(--astrbot-color-background, #ffffff);
   --surface: var(--astrbot-color-surface, #ffffff);
-  --surface-low: #fafafa;
-  --muted-surface: color-mix(in srgb, var(--primary) 8%, var(--bg));
-  --hover-fill: rgb(0 0 0 / 4%);
   --text: var(--astrbot-color-text, #1b1c1d);
   --secondary: var(--astrbot-color-text-secondary, rgb(0 0 0 / 67%));
-  --muted: rgb(0 0 0 / 50%);
-  --line-strong: var(--astrbot-color-border, #d0d0d0);
-  --line: color-mix(in srgb, var(--line-strong) 60%, transparent);
+  --muted: rgb(0 0 0 / 58%);
+  --control: var(--astrbot-color-border, #d0d0d0);
+  --line: color-mix(in srgb, var(--control) 60%, transparent);
+  --fill: rgb(0 0 0 / 5%);
+  --active: rgb(0 0 0 / 4%);
   --primary: var(--astrbot-color-primary, #3c96ca);
+  /* Darkened for text: the host's primary is 3.3:1 on white. */
   --primary-strong: color-mix(in oklab, var(--primary) 72%, #000);
-  --primary-fill: color-mix(in oklab, var(--primary) 78%, #000);
   --primary-soft: color-mix(in srgb, var(--primary) 12%, transparent);
   --on-primary: var(--astrbot-color-on-primary, #ffffff);
   --track: color-mix(in srgb, var(--primary) 16%, transparent);
@@ -33,18 +30,23 @@
   --warn-soft: color-mix(in srgb, var(--warn) 16%, transparent);
   --bad-soft: color-mix(in srgb, var(--bad) 10%, transparent);
   --focus: var(--primary);
+  --focus-shadow: inset 0 0 0 1px var(--surface), 0 0 0 1px var(--primary),
+    0 0 6px 1px color-mix(in srgb, var(--primary) 30%, transparent);
+  --focus-ring: 0 0 0 3px var(--primary-soft);
   --segment-track: rgb(0 0 0 / 5%);
   --segment-thumb: var(--surface);
   --segment-ring: inset 0 0 0 1px rgb(0 0 0 / 10%), 0 1px 2px rgb(0 0 0 / 5%);
-  --segment-focus: inset 0 0 0 1px var(--surface), 0 0 0 1px var(--primary),
-    0 0 6px 1px color-mix(in srgb, var(--primary) 30%, transparent);
+  --switch-shadow: 0 1px 2px rgb(0 0 0 / 12%);
   --radius: 8px;
-  --hairline: 1px;
-  --surface-ring: 0 0 0 1px var(--line);
-  --dialog-shadow: 0 0 0 1px var(--line), 0 11px 15px -7px rgb(0 0 0 / 20%),
-    0 24px 38px 3px rgb(0 0 0 / 14%), 0 9px 46px 8px rgb(0 0 0 / 12%);
+  --dialog-shadow: 0 0 0 1px var(--line), 0 4px 8px rgb(0 0 0 / 8%),
+    0 12px 28px -2px rgb(0 0 0 / 14%);
+  /* Motion vocabulary: colour eases with --standard, geometry snaps with
+     --snap, surfaces enter with --out, and only a switch handle overshoots. */
+  --standard: cubic-bezier(0.4, 0, 0.2, 1);
   --snap: cubic-bezier(0.32, 0.72, 0, 1);
   --out: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+  --overshoot: cubic-bezier(0.34, 1.3, 0.64, 1);
   --medium: 500;
   --bold: 600;
   --sans: "Outfit", "Noto Sans", system-ui, -apple-system, "Segoe UI",
@@ -61,17 +63,15 @@
 :root[data-theme="dark"] {
   --bg: var(--astrbot-color-background, #1a1a1a);
   --surface: var(--astrbot-color-surface, #242424);
-  --surface-low: #1f1f1f;
-  --muted-surface: #2a2a2a;
-  --hover-fill: rgb(255 255 255 / 6%);
   --text: var(--astrbot-color-text, #e8eaed);
   --secondary: var(--astrbot-color-text-secondary, rgb(255 255 255 / 80%));
   --muted: rgb(255 255 255 / 52%);
   --line: var(--astrbot-color-border, #3a3a3a);
-  --line-strong: color-mix(in srgb, var(--line) 82%, #fff);
+  --control: color-mix(in srgb, var(--line) 82%, #fff);
+  --fill: rgb(255 255 255 / 7.5%);
+  --active: rgb(255 255 255 / 5%);
   --primary: var(--astrbot-color-primary, #5ba4d4);
   --primary-strong: color-mix(in oklab, var(--primary) 72%, #fff);
-  --primary-fill: color-mix(in oklab, var(--primary) 78%, #000);
   --primary-soft: color-mix(in srgb, var(--primary) 16%, transparent);
   --on-primary: var(--astrbot-color-on-primary, #ffffff);
   --track: color-mix(in srgb, var(--primary) 20%, transparent);
@@ -81,13 +81,14 @@
   --warn-text: var(--warn);
   --bad: var(--astrbot-color-error, #ff4d4f);
   --bad-text: var(--bad);
-  --segment-track: rgb(255 255 255 / 7.5%);
-  --segment-thumb: rgb(255 255 255 / 10%);
-  --segment-ring: inset 0 0 0 1px rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 24%);
   --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
   --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
   --bad-soft: color-mix(in srgb, var(--bad) 14%, transparent);
-  --dialog-shadow: 0 0 0 1px var(--line), 0 24px 48px rgb(0 0 0 / 50%);
+  --segment-track: rgb(255 255 255 / 7.5%);
+  --segment-thumb: rgb(255 255 255 / 10%);
+  --segment-ring: inset 0 0 0 1px rgb(255 255 255 / 10%), 0 1px 2px rgb(0 0 0 / 24%);
+  --switch-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  --dialog-shadow: 0 0 0 1px var(--line), 0 12px 32px rgb(0 0 0 / 50%);
   color-scheme: dark;
 }
 * {
@@ -97,7 +98,7 @@ body {
   margin: 0;
   background: var(--bg);
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 h1,
 h2,
@@ -149,45 +150,79 @@ summary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-
-/* ---------- Buttons (AstrBot / Vuetify tonal, flat and text variants) ---------- */
-.button {
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
   border: 0;
-  border-radius: var(--radius);
-  background: var(--primary-soft);
-  color: var(--primary-strong);
-  padding: 8px 14px;
+}
+.muted {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+
+/* ---------- Buttons: one filled primary, an outlined secondary, text ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
   font-size: 13px;
   font-weight: var(--medium);
-  line-height: 1.4;
+  line-height: 1;
   text-decoration: none;
   white-space: nowrap;
-  transition: background 120ms var(--snap);
+  transition:
+    background 60ms var(--standard),
+    border-color 60ms var(--standard);
 }
 .button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--primary) 20%, transparent);
+  background: var(--fill);
 }
 .button.small {
+  height: 28px;
+  padding: 0 10px;
   font-size: 12px;
-  padding: 5px 10px;
 }
 .button.primary {
-  background: var(--primary-fill);
+  border-color: transparent;
+  background: var(--primary);
   color: var(--on-primary);
 }
 .button.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--primary-fill) 88%, #000);
+  background: color-mix(in oklab, var(--primary) 88%, #000);
 }
 .button.quiet {
+  border-color: transparent;
   background: transparent;
   color: var(--secondary);
 }
 .button.quiet:hover:not(:disabled) {
-  background: var(--hover-fill);
+  background: var(--fill);
+  color: var(--text);
+}
+.button.with-icon svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.2;
 }
 .icon-button {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
@@ -197,11 +232,11 @@ summary:focus-visible {
   background: transparent;
   color: var(--secondary);
   transition:
-    background 120ms var(--snap),
-    color 120ms var(--snap);
+    background 60ms var(--standard),
+    color 60ms var(--standard);
 }
 .icon-button:hover:not(:disabled) {
-  background: var(--hover-fill);
+  background: var(--fill);
   color: var(--text);
 }
 .icon-button svg {
@@ -222,85 +257,272 @@ summary:focus-visible {
 
 /* ---------- Page ---------- */
 .account-center {
-  max-width: 880px;
+  max-width: 1088px;
   margin: 0 auto;
-  padding: 28px 28px 32px;
+  padding: 28px 24px 40px;
 }
 .page-heading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 8px;
+  margin-bottom: 20px;
 }
 .heading-copy {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
 }
 .page-heading h1 {
-  font-size: 18px;
-  font-weight: var(--medium);
-  letter-spacing: -0.3px;
+  font-size: 20px;
+  font-weight: var(--bold);
+  letter-spacing: -0.01em;
   line-height: 1.4;
 }
-/* Qoder's mark in the heading, from lobe-icons (MIT): the light and dark
-   variants differ only in the colour of the dark half, which follows the
-   page theme, and the green half keeps the brand colour. */
+/* Qoder's mark in the heading, from lobe-icons (MIT). It is a filled shape,
+   not a stroke icon, and it takes the text colour in both themes. */
 .brand-mark {
   width: 24px;
   height: 24px;
   flex: none;
-}
-.brand-dark,
-:root[data-theme="dark"] .brand-light {
-  display: none;
-}
-:root[data-theme="dark"] .brand-dark {
-  display: block;
+  fill: currentColor;
+  stroke: none;
 }
 .updated {
+  margin-right: 4px;
   font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Quota ---------- */
-.quota-list {
-  container-type: inline-size;
+/* ---------- Account list ---------- */
+.provider-list {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
 }
-.quota-rows {
-  display: grid;
-  gap: 6px;
+.provider-list > * + .provider-row,
+.provider-row.open + .editor {
+  border-top: 1px solid var(--line);
 }
-.quota-name,
-.quota-rows > .muted {
-  line-height: 24px;
-}
-.quota-rows > .muted {
+/* A row holds the selecting button and, beside it, the settings and the
+   enable switch. The status sits with the identity, not across the row. */
+.provider-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--secondary);
+  width: 100%;
+  transition: background 60ms var(--standard);
 }
-.quota-row {
+.provider-row:hover {
+  background: var(--fill);
+}
+.provider-row.open,
+.provider-row.open + .editor {
+  background: var(--active);
+}
+.provider-main {
   display: grid;
-  grid-template-columns: minmax(56px, 128px) 150px minmax(96px, auto) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "title meta chevron"
+    "sub meta chevron";
   align-items: center;
   column-gap: 12px;
-  min-height: 24px;
-  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  padding: 10px 6px 10px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
 }
-.quota-name {
-  color: var(--secondary);
+.provider-main:focus-visible {
+  outline-offset: -2px;
+}
+.provider-copy {
+  display: contents;
+}
+.provider-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.provider-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 14px;
+  font-weight: var(--medium);
+  line-height: 20px;
+}
+.provider-sub {
+  grid-area: sub;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.provider-meta {
+  grid-area: meta;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.provider-meta.neutral .status-dot {
+  background: var(--muted);
+}
+.provider-meta.warning {
+  color: var(--warn-text);
+}
+.provider-meta.warning .status-dot {
+  background: var(--warn);
+}
+.provider-meta.danger {
+  color: var(--bad-text);
+}
+.provider-meta.danger .status-dot {
+  background: var(--bad);
+}
+.row-tag {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--fill);
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: var(--medium);
+  line-height: 18px;
+  white-space: nowrap;
+}
+/* Disabled is not a health state: dim the identity, keep the status color. */
+.provider-row.disabled .provider-name {
+  color: var(--secondary);
+}
+.chevron {
+  grid-area: chevron;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 160ms var(--snap);
+}
+.chevron svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+.provider-row.open .chevron {
+  transform: rotate(90deg);
+  color: var(--text);
+}
+/* The gear sits between the row's main button and its switch. It stays
+   quiet until the row is hovered or focused. */
+.row-settings {
+  color: var(--muted);
+}
+.row-settings svg {
+  width: 16px;
+  height: 16px;
+}
+.provider-row:hover .row-settings,
+.row-settings:focus-visible {
+  color: var(--secondary);
+}
+
+/* ---------- Quota panel ---------- */
+/* The panel folds away as a grid track, so the rows below it glide into
+   place instead of jumping. */
+.editor {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms var(--out-expo),
+    opacity 200ms var(--out-expo);
+}
+.editor.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+/* The vertical spacing lives on the children: padding on the folding item
+   itself would keep it 28px tall when the track is closed. */
+.editor-body {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 16px;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 12px 0 10px;
+}
+.panel-label {
+  font-size: 13px;
+  font-weight: var(--medium);
+}
+/* One cell per credit pool: the label and what is left on one line, the bar
+   at the true ratio, then what was used and when the pool resets. */
+.quota-list {
+  margin-bottom: 16px;
+}
+.quota-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 24px;
+}
+.quota-rows > .muted {
+  grid-column: 1 / -1;
+}
+.quota-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px 12px;
+  max-width: 380px;
+  font-size: 13px;
+}
+.quota-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--secondary);
+}
+.quota-value {
+  justify-self: end;
+  font-family: var(--mono);
+  font-weight: var(--bold);
+  white-space: nowrap;
+}
+.quota-value small {
+  margin-left: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
 }
 .quota-bar {
-  height: 5px;
+  grid-column: 1 / -1;
+  height: 6px;
   border-radius: 99px;
   background: var(--track);
   overflow: hidden;
@@ -310,20 +532,9 @@ summary:focus-visible {
   height: 100%;
   border-radius: inherit;
   background: var(--primary);
-  transition: width 500ms var(--out);
-}
-.quota-value {
-  font-weight: var(--bold);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.quota-value small {
-  margin-left: 3px;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--muted);
 }
 .quota-reset {
+  grid-column: 1 / -1;
   overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--muted);
@@ -341,14 +552,16 @@ summary:focus-visible {
 .quota-row.exhausted .quota-value {
   color: var(--bad-text);
 }
+/* No numbers to draw: a dash, and no bar at all. */
 .quota-row.unknown .quota-bar {
-  background: repeating-linear-gradient(90deg, var(--track) 0 6px, transparent 6px 10px);
+  display: none;
 }
 .quota-row.unknown .quota-value {
+  font-weight: 400;
   color: var(--muted);
 }
 .quota-note {
-  margin-top: 6px;
+  margin-top: 10px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -356,8 +569,8 @@ summary:focus-visible {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  margin-top: 8px;
-  font-size: 12.5px;
+  margin-bottom: 16px;
+  font-size: 13px;
   color: var(--warn-text);
 }
 .notice svg {
@@ -368,35 +581,22 @@ summary:focus-visible {
 }
 
 /* ---------- Empty state ---------- */
-/* No account yet: the mark and the two sign-in methods are the whole page. */
+/* No account yet: the frame stays and the two sign-in methods sit in it. */
 .empty-state {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: 56px 24px 48px;
+  padding: 28px 24px;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--surface-ring);
-  text-align: center;
-}
-.empty-mark {
-  width: 56px;
-  height: 56px;
 }
 .empty-title {
   font-size: 16px;
-  font-weight: var(--medium);
+  font-weight: var(--bold);
 }
 .empty-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 6px;
-}
-.empty-actions .button {
-  min-width: 148px;
-  padding: 9px 18px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 /* ---------- Quiet dots ---------- */
@@ -443,34 +643,59 @@ summary:focus-visible {
   }
 }
 
-/* ---------- Login dialog ---------- */
+/* ---------- Dialogs ---------- */
 dialog {
+  /* The top edge is anchored: the content changes the height, and a centred
+     dialog would move the control the user is acting on. */
+  --dialog-top: min(10vh, 96px);
   width: min(480px, calc(100% - 32px));
-  max-height: calc(100vh - 40px);
+  max-height: calc(100vh - var(--dialog-top) - 24px);
+  margin: var(--dialog-top) auto auto;
   overflow: auto;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  border: 0;
+  border-radius: 14px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--dialog-shadow);
+  box-shadow: var(--dialog-shadow); /* taste-skill-ignore: a dialog floats above the page. */
+  opacity: 0;
+  scale: 0.98;
+  transition:
+    opacity 200ms var(--out),
+    scale 200ms var(--out);
+}
+dialog[open] {
+  opacity: 1;
+  scale: 1;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    scale: 0.98;
+  }
 }
 dialog::backdrop {
-  background: rgb(33 33 33 / 46%);
+  background: rgb(0 0 0 / 40%);
+  transition: opacity 200ms var(--out);
+}
+@starting-style {
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 .dialog-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 16px 0 20px;
+  padding: 14px 12px 0 20px;
 }
 .dialog-heading h2 {
   font-size: 16px;
   font-weight: var(--bold);
 }
 .dialog-body {
-  padding: 10px 20px 18px;
+  padding: 8px 20px 20px;
 }
 .dialog-intro {
   font-size: 13px;
@@ -481,20 +706,21 @@ dialog::backdrop {
 }
 /* The token notice is a warning, not a hint: it tells users to clean up chat. */
 .pat-notice {
-  margin-top: 10px;
+  margin-top: 12px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--warn-soft);
   color: var(--warn-text);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
-/* The authorization link for opening or copying into the browser. */
+/* The authorization link for opening or copying into the browser: a read-only
+   field and its copy action share one border. */
 .device-panel {
   display: grid;
   gap: 10px;
   min-width: 0;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .device-hint {
   font-size: 13px;
@@ -507,39 +733,55 @@ dialog::backdrop {
 .link-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 0 2px;
+  height: 36px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--surface);
+  transition:
+    border-color 120ms var(--snap),
+    box-shadow 120ms var(--snap);
+}
+.link-row:focus-within {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring); /* taste-skill-ignore: focus ring. */
 }
 .link-row input {
   flex: 1;
   min-width: 0;
-  padding: 2px 0;
+  padding: 0;
   border: 0;
+  outline: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--secondary);
   font-family: var(--mono);
   font-size: 12px;
   text-overflow: ellipsis;
 }
-.link-row input:focus-visible {
-  outline-offset: 2px;
-  border-radius: 3px;
-}
 .link-row .link-button {
   flex-shrink: 0;
+  height: 28px;
+  padding: 0 8px;
   border: 0;
-  padding: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--primary-strong);
-  font-size: 12.5px;
+  font-size: 13px;
+  transition: background 60ms var(--standard);
 }
+.link-row .link-button:hover {
+  background: var(--fill);
+}
+.link-row .link-button:focus-visible {
+  outline-offset: 0;
+}
+/* The line is always there, so a copy result never changes the height. */
 .copy-status {
+  min-height: 18px;
   font-size: 12px;
   color: var(--muted);
-}
-.copy-status:empty {
-  display: none;
 }
 
 /* One line for progress; a tonal box once the login settles. */
@@ -571,14 +813,14 @@ dialog::backdrop {
   color: var(--secondary);
 }
 .state-detail {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--secondary);
   overflow-wrap: anywhere;
 }
 .login-state.ok,
 .login-state.warn {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .login-state.ok {
   background: var(--ok-soft);
@@ -602,37 +844,30 @@ dialog::backdrop {
   color: var(--warn-text);
 }
 .saved-provider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--surface-low);
-  box-shadow: var(--surface-ring);
-}
-.saved-copy {
   display: grid;
   gap: 1px;
   min-width: 0;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
 .saved-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
-  font-weight: var(--bold);
+  font-weight: var(--medium);
 }
 .saved-sub {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
 .error {
   margin-top: 14px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--bad-soft);
   color: var(--bad-text);
   font-size: 13px;
@@ -643,7 +878,12 @@ dialog::backdrop {
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 20px;
-  box-shadow: inset 0 var(--hairline) var(--line);
+  border-top: 1px solid var(--line);
+}
+/* Dialog controls share the height of the fields above them. */
+.actions .button {
+  height: 36px;
+  padding: 0 16px;
 }
 /* While the server saves there is nothing to act on. */
 .actions:not(:has(> :not([hidden]))) {
@@ -662,175 +902,170 @@ dialog::backdrop {
   }
 }
 
-/* ---------- Account list ---------- */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-.button.with-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 11px;
-}
-.button.with-icon svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2.2;
-}
-.provider-list {
-  --open-bg: color-mix(in srgb, var(--primary) 4%, var(--surface));
-  border-radius: var(--radius);
+/* ---------- Fields ---------- */
+.text-input,
+.select-input {
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
   background: var(--surface);
-  box-shadow: var(--surface-ring);
-  overflow: hidden;
-}
-.provider-list > * + .provider-row,
-.provider-list > * + .editor {
-  border-top: 1px solid var(--line);
-}
-/* A row holds the selecting button and, beside it, the enable switch. */
-.provider-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  transition: background 120ms var(--snap);
-}
-.provider-row:hover {
-  background: var(--hover-fill);
-}
-.provider-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-  min-height: 60px;
-  padding: 10px 6px 10px 16px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font: inherit;
-}
-.provider-main:focus-visible {
-  outline-offset: -2px;
-}
-.provider-row.open,
-.provider-row.open + .editor {
-  background: var(--open-bg);
-  box-shadow: inset 3px 0 var(--primary);
-}
-.provider-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  color: var(--secondary);
-}
-/* A neutral account glyph: the account rows carry no brand mark. */
-.provider-icon svg,
-.account-glyph svg {
-  width: 24px;
-  height: 24px;
-}
-.account-glyph {
-  display: grid;
-  place-items: center;
-}
-.provider-copy {
-  display: grid;
-  gap: 1px;
-  flex: 1;
-  min-width: 0;
-}
-.provider-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.provider-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--text);
   font-size: 14px;
-  font-weight: var(--bold);
+  transition:
+    border-color 120ms var(--snap),
+    box-shadow 120ms var(--snap);
 }
-.provider-sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
+.text-input:hover,
+.select-input:hover {
+  border-color: color-mix(in srgb, var(--text) 35%, transparent);
+}
+.text-input:focus,
+.select-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring); /* taste-skill-ignore: focus ring. */
+}
+.text-input:disabled,
+.select-input:disabled {
+  opacity: 0.6;
+}
+.select-input {
+  width: 100%;
+}
+.field {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.field label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: var(--medium);
+}
+.field .text-input {
+  height: 36px;
+}
+.field-optional {
+  font-size: 12px;
+  font-weight: 400;
   color: var(--muted);
 }
-.provider-meta {
+.field-label {
+  font-size: 13px;
+  font-weight: var(--medium);
+}
+.field-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- Switch and segmented choice ---------- */
+.switch {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 44px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+}
+.switch-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+  transition: background 60ms var(--standard);
+}
+.switch:hover .switch-track {
+  background: color-mix(in srgb, var(--text) 35%, transparent);
+}
+.switch[aria-checked="true"] .switch-track,
+.switch[aria-checked="true"]:hover .switch-track {
+  background: var(--primary);
+}
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: var(--switch-shadow); /* taste-skill-ignore: the handle's depth, not a panel shadow. */
+  transition: transform 120ms var(--overshoot);
+}
+.switch[aria-checked="true"] .switch-track::after {
+  transform: translateX(16px);
+}
+.switch[aria-busy="true"] {
+  cursor: progress;
+}
+.switch:focus-visible {
+  outline: none;
+}
+.switch:focus-visible .switch-track {
+  box-shadow: var(--focus-shadow); /* taste-skill-ignore: focus ring. */
+}
+/* A radio group of a few options. The track is 32px with 1px of padding; a
+   thumb measured from the checked option slides to it in 200ms, and option
+   colours change in 60ms. */
+.segmented {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 1px;
+  border-radius: var(--radius);
+  background: var(--segment-track);
+}
+.segment-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  border-radius: 7px;
+  background: var(--segment-thumb);
+  box-shadow: var(--segment-ring); /* taste-skill-ignore: the thumb's ring, which the track has no room for. */
+  transform-origin: left center;
+  pointer-events: none;
+}
+.segmented button {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  flex-shrink: 0;
-  max-width: 45%;
-  font-size: 13px;
+  justify-content: center;
+  /* Natural widths on one row. Once the labels no longer fit and the options
+     wrap, each row fills the track instead of leaving it half empty. */
+  flex: 1 0 auto;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--secondary);
+  font-size: 14px;
+  line-height: 20px;
   white-space: nowrap;
+  transition: color 60ms var(--standard);
 }
-.provider-meta-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.segmented button:hover:not(:disabled),
+.segmented button[aria-checked="true"] {
+  color: var(--text);
 }
-.status-dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--ok);
-}
-.provider-meta.neutral .status-dot {
-  background: var(--muted);
-}
-.provider-meta.warning {
-  color: var(--warn-text);
-}
-.provider-meta.warning .status-dot {
-  background: var(--warn);
-}
-.provider-meta.danger {
-  color: var(--bad-text);
-}
-.provider-meta.danger .status-dot {
-  background: var(--bad);
-}
-.row-tag {
-  flex-shrink: 0;
-  padding: 0 6px;
-  border-radius: 5px;
-  background: var(--muted-surface);
-  color: var(--secondary);
-  font-size: 11px;
-  font-weight: var(--medium);
-  line-height: 18px;
-  white-space: nowrap;
-}
-.row-tag.default,
-.row-tag.auto {
-  background: var(--primary-soft);
-  color: var(--primary-strong);
-}
-/* Disabled is not a health state: dim the identity, keep the status color. */
-.provider-row.disabled .provider-icon {
-  opacity: 0.5;
-}
-.provider-row.disabled .provider-name {
-  color: var(--secondary);
+.segmented button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-shadow); /* taste-skill-ignore: focus ring. */
 }
 
 /* ---------- Model bindings and catalogue ---------- */
@@ -845,28 +1080,22 @@ dialog::backdrop {
   align-items: center;
   gap: 8px 16px;
   min-height: 32px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .section-title {
   margin-right: auto;
   font-size: 14px;
-  font-weight: var(--bold);
+  font-weight: var(--medium);
 }
 .section > .error {
   margin: 0 0 10px;
-}
-.binding-list {
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--surface-ring);
-  overflow: hidden;
 }
 .binding-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(140px, 220px);
   align-items: center;
   gap: 12px;
-  padding: 8px 12px 8px 16px;
+  padding: 8px 0;
 }
 .binding-row + .binding-row {
   border-top: 1px solid var(--line);
@@ -875,11 +1104,7 @@ dialog::backdrop {
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--secondary);
-}
-.binding-row .select-input {
-  height: 32px;
+  font-size: 13px;
 }
 .models-controls {
   display: flex;
@@ -895,24 +1120,10 @@ dialog::backdrop {
   width: auto;
   min-width: 150px;
   max-width: 220px;
-  height: 32px;
 }
 .models-result {
   container-type: inline-size;
   min-width: 0;
-}
-.models-result:has(.models-table) {
-  padding: 4px 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--surface-ring);
-}
-.models-result > .muted {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--secondary);
 }
 .models-table {
   width: 100%;
@@ -923,49 +1134,61 @@ dialog::backdrop {
   padding: 8px 8px 6px 0;
   text-align: start;
   font-size: 12px;
-  font-weight: var(--medium);
+  font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
 }
 .models-table td {
-  padding: 8px 8px 8px 0;
+  padding: 9px 8px 9px 0;
   border-top: 1px solid var(--line);
-  vertical-align: top;
+  vertical-align: middle;
 }
-.models-table td:last-child,
-.models-table th:last-child {
+.models-table :is(th, td):last-child {
   padding-right: 0;
 }
-/* The name column takes the slack, so price and limits stay side by side. */
-.models-table th:nth-child(2),
-.models-table td:nth-child(2) {
+/* The name column takes the slack; figures line up on the right edge. */
+.models-table :is(th, td):nth-child(2) {
   width: 100%;
 }
-.models-table td:nth-child(3) {
+.models-table :is(th, td):nth-child(3),
+.models-table :is(th, td):nth-child(4) {
+  text-align: end;
   white-space: nowrap;
 }
-/* The model ID is the copy control: a chip whose icon answers the click. */
+.models-table td:nth-child(3),
+.models-table td:nth-child(4) {
+  font-family: var(--mono);
+}
+.models-table :is(th, td):nth-child(3) {
+  padding-right: 24px;
+}
+.models-table td:nth-child(4) {
+  color: var(--secondary);
+}
+/* The model ID is the copy control: the text itself, with an icon that
+   answers the click. */
 .model-id {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   max-width: 100%;
-  padding: 4px 8px 4px 10px;
+  margin-left: -6px;
+  padding: 4px 6px;
   border: 0;
   border-radius: 6px;
-  background: var(--muted-surface);
+  background: transparent;
   color: var(--text);
   text-align: start;
-  transition: background 120ms var(--snap);
+  transition: background 60ms var(--standard);
 }
 .model-id:hover {
-  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  background: var(--fill);
 }
 .model-id code {
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .model-id svg {
@@ -992,11 +1215,6 @@ dialog::backdrop {
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 3px;
-}
-.model-limits {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: var(--secondary);
 }
 /* Narrow catalogue: one model per block, ID first, then name and price. */
 @container (max-width: 620px) {
@@ -1028,244 +1246,23 @@ dialog::backdrop {
   .model-id code {
     white-space: normal;
   }
-  .models-table td:nth-child(3) {
-    text-align: end;
-  }
   /* Without the header row the token counts need their own label. */
+  .models-table td:nth-child(4) {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    white-space: normal;
+  }
   .models-table td:nth-child(4)::before {
     content: attr(data-label);
-    margin-right: 8px;
     color: var(--muted);
   }
-}
-
-/* ---------- Switch and segmented choice ---------- */
-.switch {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 52px;
-  height: 44px;
-  margin-right: 8px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-}
-.switch-track {
-  position: relative;
-  width: 34px;
-  height: 20px;
-  border-radius: 999px;
-  background: var(--line-strong);
-  transition: background 140ms var(--snap);
-}
-.switch-track::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
-  transition: transform 160ms var(--snap);
-}
-.switch[aria-checked="true"] .switch-track {
-  background: var(--primary);
-}
-.switch[aria-checked="true"] .switch-track::after {
-  transform: translateX(14px);
-}
-.switch[aria-busy="true"] {
-  cursor: progress;
-}
-.switch:focus-visible {
-  outline-offset: -4px;
-}
-/* A radio group of a few options. The track is 32px with 1px of padding; a
-   thumb measured from the checked option slides to it in 200ms, and option
-   colours change in 60ms. */
-.segmented {
-  position: relative;
-  display: inline-flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-  min-height: 32px;
-  padding: 1px;
-  border-radius: var(--radius);
-  background: var(--segment-track);
-}
-.segment-thumb {
-  position: absolute;
-  top: 0;
-  left: 0;
-  visibility: hidden;
-  border-radius: 7px;
-  background: var(--segment-thumb);
-  box-shadow: var(--segment-ring);
-  transform-origin: left center;
-  pointer-events: none;
-}
-.segmented button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--secondary);
-  font-size: 14px;
-  line-height: 20px;
-  white-space: nowrap;
-  transition: color 60ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-.segmented button:hover:not(:disabled),
-.segmented button[aria-checked="true"] {
-  color: var(--text);
-}
-.segmented button:focus-visible {
-  outline: none;
-  box-shadow: var(--segment-focus);
-}
-
-/* The gear sits between the row's main button and its switch. It stays
-   quiet until the row is hovered or focused. */
-.row-settings {
-  width: 34px;
-  height: 34px;
-  color: var(--muted);
-}
-.row-settings svg {
-  width: 16px;
-  height: 16px;
-}
-.provider-row:hover .row-settings,
-.row-settings:focus-visible {
-  color: var(--secondary);
-}
-
-.chevron {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  flex-shrink: 0;
-  color: var(--muted);
-  transition: transform 160ms var(--snap);
-}
-.chevron svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2;
-}
-.provider-row.open .chevron {
-  transform: rotate(90deg);
-  color: var(--primary);
-}
-
-/* ---------- Expanded editor (labeled rows) ---------- */
-.editor {
-  padding: 2px 16px 0 66px;
-}
-.editor-row {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: start;
-  gap: 14px;
-  padding: 12px 0;
-}
-.editor-label {
-  font-size: 13px;
-  line-height: 32px;
-  color: var(--muted);
-}
-.editor-body {
-  min-width: 0;
-}
-/* The quota lines are 24px tall; keep their label on the same baseline. */
-.editor-label.compact {
-  line-height: 24px;
-}
-.text-input {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-  transition:
-    border-color 120ms var(--snap),
-    box-shadow 120ms var(--snap);
-}
-.text-input:hover {
-  border-color: color-mix(in srgb, var(--text) 35%, transparent);
-}
-.text-input:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-}
-.text-input:disabled {
-  opacity: 0.6;
-}
-.field {
-  display: grid;
-  gap: 6px;
-  margin-top: 14px;
-}
-.field label {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: var(--medium);
-}
-.field-optional {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--muted);
-}
-.field .text-input {
-  height: 36px;
-}
-.select-input {
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-  transition:
-    border-color 120ms var(--snap),
-    box-shadow 120ms var(--snap);
-}
-.select-input:hover {
-  border-color: color-mix(in srgb, var(--text) 35%, transparent);
-}
-.select-input:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-}
-.select-input:disabled {
-  opacity: 0.6;
 }
 
 /* ---------- Settings dialog ---------- */
 /* Header and actions stay put; only the body scrolls on short screens. */
 .settings-dialog {
-  max-height: min(680px, calc(100dvh - 32px));
+  max-height: min(680px, calc(100dvh - var(--dialog-top) - 24px));
 }
 .settings-dialog[open] {
   display: flex;
@@ -1274,17 +1271,8 @@ dialog::backdrop {
 }
 .settings-heading {
   justify-content: flex-start;
-  gap: 12px;
   padding: 14px 12px 14px 20px;
-  box-shadow: inset 0 -1px var(--line);
-}
-.settings-heading .provider-icon {
-  width: 30px;
-  height: 30px;
-}
-.settings-heading .provider-icon svg {
-  width: 22px;
-  height: 22px;
+  border-bottom: 1px solid var(--line);
 }
 .settings-heading-copy {
   flex: 1;
@@ -1294,10 +1282,10 @@ dialog::backdrop {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.35;
 }
-.settings-kicker {
+.settings-subtitle {
   font-size: 12px;
   color: var(--muted);
 }
@@ -1309,17 +1297,6 @@ dialog::backdrop {
 }
 .settings-body > .field {
   margin-top: 16px;
-}
-.settings-body .segmented {
-  justify-self: start;
-}
-.field-label {
-  font-size: 13px;
-  font-weight: var(--medium);
-}
-.field-hint {
-  font-size: 12.5px;
-  color: var(--muted);
 }
 #settings-name-hint {
   color: var(--bad-text);
@@ -1366,8 +1343,8 @@ dialog::backdrop {
   justify-content: space-between;
   gap: 12px 20px;
   margin-top: 20px;
-  padding-top: 20px;
-  border-top: var(--hairline) solid var(--line);
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 .settings-default-copy {
   flex: 1 1 180px;
@@ -1389,12 +1366,6 @@ dialog::backdrop {
   max-width: 100%;
   flex: 0 1 auto;
 }
-.settings-default .button {
-  min-height: 40px;
-  max-width: 100%;
-  white-space: normal;
-  text-align: start;
-}
 .settings-default .button[aria-busy="true"] {
   cursor: progress;
 }
@@ -1402,7 +1373,7 @@ dialog::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 32px;
   color: var(--secondary);
   font-size: 13px;
 }
@@ -1416,20 +1387,12 @@ dialog::backdrop {
   outline-offset: 4px;
   border-radius: 2px;
 }
-/* Destructive actions live in their own tinted box, apart from Save. */
+/* Removal is the last section, set apart by a rule; only its button is red. */
 .danger-zone {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--bad) 28%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bad) 4%, transparent);
-}
-.danger-zone.armed {
-  border-color: color-mix(in srgb, var(--bad) 55%, transparent);
-  background: var(--bad-soft);
 }
 .danger-copy {
   display: grid;
@@ -1437,12 +1400,11 @@ dialog::backdrop {
   min-width: 0;
 }
 .danger-copy strong {
-  font-size: 13px;
-  color: var(--bad-text);
+  font-size: 14px;
   font-weight: var(--medium);
 }
 .danger-copy span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .danger-actions {
@@ -1451,14 +1413,16 @@ dialog::backdrop {
   gap: 6px;
 }
 .button.danger {
-  background: var(--bad-soft);
+  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
+  background: transparent;
   color: var(--bad-text);
 }
 .button.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--bad) 18%, transparent);
+  background: var(--bad-soft);
 }
 /* Darkened so white text stays readable in both themes. */
 .button.danger.armed {
+  border-color: transparent;
   background: color-mix(in oklab, var(--bad) 80%, #000);
   color: #ffffff;
 }
@@ -1467,16 +1431,6 @@ dialog::backdrop {
 }
 
 /* ---------- Narrow containers ---------- */
-/* Wrap the reset time based on the space inside the editor, not the page. */
-@container (max-width: 600px) {
-  .quota-row {
-    grid-template-columns: minmax(56px, 128px) 150px minmax(0, 1fr);
-    row-gap: 2px;
-  }
-  .quota-reset {
-    grid-column: 2 / -1;
-  }
-}
 @media (max-width: 600px) {
   .account-center {
     padding: 16px 16px 24px;
@@ -1491,53 +1445,38 @@ dialog::backdrop {
   }
   .updated {
     flex: 1;
-    font-size: 11.5px;
   }
-  .provider-main {
-    gap: 10px;
-    padding: 10px 2px 10px 12px;
+  .icon-button {
+    width: 44px;
+    height: 44px;
   }
   /* Stack name, account and status so tags never squeeze the name out. */
   .provider-main {
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "icon title chevron"
-      "icon sub chevron"
-      "icon meta chevron";
+      "title chevron"
+      "sub chevron"
+      "meta chevron";
     row-gap: 1px;
-  }
-  .provider-copy {
-    display: contents;
-  }
-  .provider-icon {
-    grid-area: icon;
+    padding: 10px 2px 10px 12px;
   }
   .provider-title {
-    grid-area: title;
     /* Wrap status tags before they overflow into the row controls. */
     flex-wrap: wrap;
   }
   .provider-name {
     min-width: 4em;
   }
-  .provider-sub {
-    grid-area: sub;
-  }
   .provider-meta {
-    grid-area: meta;
-    max-width: none;
     min-width: 0;
-    font-size: 12.5px;
-  }
-  .chevron {
-    grid-area: chevron;
+    font-size: 12px;
   }
   .row-settings {
-    width: 32px;
+    width: 44px;
+    height: 44px;
   }
   .switch {
-    width: 46px;
+    width: 48px;
     margin-right: 4px;
   }
   .settings-heading {
@@ -1555,24 +1494,6 @@ dialog::backdrop {
   .danger-actions {
     margin-left: auto;
   }
-  .editor {
-    padding: 0 12px;
-  }
-  .quota-row {
-    grid-template-columns: minmax(52px, 128px) minmax(0, 1fr) auto;
-    row-gap: 2px;
-  }
-  .quota-reset {
-    grid-column: 2 / -1;
-  }
-  .editor-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-  .editor-label,
-  .editor-label.compact {
-    line-height: 1.6;
-  }
   .binding-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
@@ -1589,10 +1510,9 @@ dialog::backdrop {
     margin-top: 24px;
   }
   .empty-state {
-    padding: 40px 16px 36px;
+    padding: 20px 16px;
   }
   .empty-actions {
     flex-direction: column;
-    width: 100%;
   }
 }

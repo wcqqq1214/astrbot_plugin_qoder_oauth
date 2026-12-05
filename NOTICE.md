@@ -49,11 +49,9 @@ Licence: MIT.
 `logo.png` is Qoder's icon from lobe-icons —
 <https://github.com/lobehub/lobe-icons>,
 `packages/static-png/light/qoder-color.png`, on a light tile so that it reads
-on light and dark backgrounds. The Plugin View page loads the same icon as
-`pages/providers/icons/qoder-color.svg` and `qoder-color-dark.svg`, from
-`packages/static-svg/icons/qoder-color.svg` with only the root fill changed to
-`#000000` and `#FFFFFF` respectively, so the mark follows the light and dark
-theme.
+on light and dark backgrounds. The Plugin View page inlines the monochrome
+variant, `packages/static-svg/icons/qoder.svg`, so the mark takes the page's
+text colour in the light and dark theme.
 
 Copyright (c) 2023 LobeHub
 

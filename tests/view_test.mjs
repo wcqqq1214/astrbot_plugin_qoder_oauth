@@ -103,33 +103,14 @@ for (const ref of assetRefs) {
 assert.ok(assetRefs.includes("./style.css"));
 assert.ok(assetRefs.includes("./app.js"));
 
-// Qoder's mark in the heading comes from lobe-icons: the light and dark
-// variants differ only in the root fill, so the page swaps files with the
-// theme, and the green half keeps the brand colour.
-const lightIcon = read("pages/providers/icons/qoder-color.svg");
-const darkIcon = read("pages/providers/icons/qoder-color-dark.svg");
-assert.match(lightIcon, /^<svg fill="#000000"/);
-assert.match(lightIcon, /<path d="M23\.376 14\.458[^"]*" fill="#2ADB5C"/);
-assert.match(darkIcon, /^<svg fill="#FFFFFF"/);
-assert.equal(
-  lightIcon.replace('fill="#000000"', 'fill="#FFFFFF"'),
-  darkIcon,
-  "the dark icon differs from the light icon only in the root fill",
-);
+// Qoder's mark in the heading comes from lobe-icons as one inline SVG that
+// takes the text colour, so it needs no light and dark variants.
 assert.match(
   html,
-  /<img class="brand-mark brand-light" src="\.\/icons\/qoder-color\.svg" alt="" width="24" height="24">/,
-);
-assert.match(
-  html,
-  /<img class="brand-mark brand-dark" src="\.\/icons\/qoder-color-dark\.svg" alt="" width="24" height="24">/,
+  /<svg class="brand-mark" viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true"><path d="M23\.376 14\.458[^"]*" opacity="\.5"\/><path d="M11\.617\.576[^"]*"\/><\/svg>/,
 );
 const css = read("pages/providers/style.css");
-assert.match(
-  css,
-  /\.brand-dark,\s*:root\[data-theme="dark"\] \.brand-light \{\s*display: none;/,
-);
-assert.match(css, /:root\[data-theme="dark"\] \.brand-dark \{\s*display: block;/);
+assert.match(css, /\.brand-mark \{[^}]*fill: currentColor;/);
 
 // None of the template's Codex/OpenAI-only UI.
 for (const [label, text] of [
@@ -544,9 +525,9 @@ await page.openProvider("qoder-pat");
 assert.equal(usageBodies.at(-1).source_id, "qoder-pat");
 assert.equal(ids.get("usage-result").children.length, 1);
 assert.match(text("usage-result"), /Monthly/);
-assert.match(text("usage-result"), /40 \/ 100/);
+assert.match(text("usage-result"), /60 \/ 100/);
 assert.match(text("usage-result"), /credits/);
-assert.match(text("usage-result"), /剩余 60/);
+assert.match(text("usage-result"), /已用 40/);
 assert.match(text("usage-result"), /小时后重置/);
 assert.equal(text("plan"), "Pro");
 assert.equal(ids.get("plan").hidden, false);
@@ -699,7 +680,7 @@ hooks["account/usage"] = (body) => {
 const usageBeforeChanged = usageBodies.length;
 await page.queryUsage();
 assert.equal(usageBodies.length - usageBeforeChanged, 3, "the changed account is asked twice");
-assert.match(text("usage-result"), /剩余 99/);
+assert.match(text("usage-result"), /已用 1/);
 assert.equal(page.rowNodes.get("qoder-pat").panel.account.account_revision, "pat-2");
 resetHooks();
 
@@ -831,7 +812,7 @@ assert.deepEqual({ ...pollBodies.at(-1) }, { session_id: "session-1" });
 await ids.get("copy-url").handlers.click();
 await tick();
 assert.equal(copyCommands.at(-1), "https://qoder.com/device?nonce=abc");
-assert.equal(text("copy-url"), "已复制");
+assert.equal(text("copy-url"), "复制授权链接", "the copy label does not change");
 assert.equal(text("copy-status"), "授权链接已复制。");
 execCopyResult = false;
 clipboardResult = "resolve";
@@ -1489,15 +1470,15 @@ assert.equal(new Set(controlIds).size, 6, "each row controls a distinct panel");
 await click(rowMain("p1"));
 assert.deepEqual(quotaCalls, ["p1"]);
 await click(rowMain("p0"));
-assert.equal(panelFor("p0").detail.hidden, false);
-assert.equal(panelFor("p1").detail.hidden, false);
-assert.match(panelFor("p0").usageResult.textContent, /剩余 100/);
-assert.match(panelFor("p1").usageResult.textContent, /剩余 90/);
+assert.equal(panelFor("p0").detail.inert, false);
+assert.equal(panelFor("p1").detail.inert, false);
+assert.match(panelFor("p0").usageResult.textContent, /已用 0/);
+assert.match(panelFor("p1").usageResult.textContent, /已用 10/);
 await click(rowMain("p0"));
 quotaCalls.length = 0;
 await multi.queryUsage();
 assert.deepEqual(quotaCalls, ["p1"], "a refresh skips collapsed accounts");
-assert.equal(panelFor("p0").detail.hidden, true);
+assert.equal(panelFor("p0").detail.inert, true);
 
 quotaGate = deferred();
 peakRequests = 0;
@@ -1514,7 +1495,7 @@ manyGate.resolve();
 await Promise.all([refreshMany, ...openings]);
 assert.equal(peakRequests, 3);
 assert.ok(!quotaCalls.includes("p4"), "a collapsed queued panel does not fetch");
-assert.equal(panelFor("p4").detail.hidden, true);
+assert.equal(panelFor("p4").detail.inert, true);
 
 // A late reply cannot resurrect an account removed in the meantime.
 quotaGate = deferred();
@@ -1528,7 +1509,7 @@ assert.equal(multi.rowNodes.has("p1"), false);
 removalGate.resolve();
 await beforeRemoval;
 assert.equal(multi.rowNodes.has("p1"), false, "a late result cannot resurrect a removed account");
-assert.equal(panelFor("p5").detail.hidden, false);
+assert.equal(panelFor("p5").detail.inert, false);
 resetHooks();
 fixtures = many;
 

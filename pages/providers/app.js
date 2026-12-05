@@ -46,9 +46,6 @@ const modelsLoadButton = byId("models-load");
 // src/qoder/auth.py::pat_is_valid.
 const PAT_PREFIX = "pt-";
 const AUTHORIZE_HOST = "qoder.com";
-// A neutral account glyph for the account rows.
-const accountIcon =
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="3.6"/><path d="M5 19.6a7 7 0 0 1 14 0"/></svg>';
 const chevronIcon = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
 const copyIcon =
   '<svg class="icon-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
@@ -279,7 +276,7 @@ function formatTokens(value) {
 
 function element(tag, className, value) {
   const node = document.createElement(tag);
-  node.className = className;
+  node.className = className || "";
   if (value !== undefined) node.textContent = value;
   return node;
 }
@@ -476,8 +473,8 @@ function poolNumbers(pool) {
   return { total, used, remaining, share, exhausted };
 }
 
-// One compact line per credit pool: its name, a fixed-width bar, used/total
-// with the unit and the remaining amount plus when the pool resets.
+// One cell per credit pool: the pool name and what is left of it on one line,
+// the bar at the true ratio, then what was used and when the pool resets.
 function poolRow(pool) {
   const { total, used, remaining, share, exhausted } = poolNumbers(pool);
   const label = String(pool.name || t.quotaLabel);
@@ -504,22 +501,23 @@ function poolRow(pool) {
     fill.style.width = `${share}%`;
     track.append(fill);
   }
+  // A pool with no reported total has no ratio to state: a dash, no bar.
   const value = element(
     "strong",
     "quota-value",
-    `${formatAmount(used)} / ${formatAmount(total)}`,
+    share === null ? "—" : `${formatAmount(remaining)} / ${formatAmount(total)}`,
   );
   value.append(element("small", "", String(pool.unit || "")));
   const reset = msToSeconds(pool.resets_at_ms);
   const when = [formatRelative(reset), formatAbsolute(reset)].filter(Boolean);
   const detail = [
-    exhausted ? t.usedUp : `${t.remaining} ${formatAmount(remaining)}`,
+    exhausted ? t.usedUp : share === null ? "" : `${t.used} ${formatAmount(used)}`,
     ...when,
-  ];
+  ].filter(Boolean);
   row.append(
     element("span", "quota-name", label),
-    track,
     value,
+    track,
     element("span", "quota-reset", detail.join(" · ")),
   );
   return row;
@@ -614,12 +612,12 @@ function createPanel() {
     return node;
   };
   const detail = make("section", "detail", "editor");
-  detail.hidden = true;
+  detail.inert = true;
   detail.setAttribute("aria-labelledby", `${key}-source-name`);
   const heading = element("div", "sr-only");
-  heading.append(make("h2", "source-name"), make("span", "plan"), make("span", "account-status"));
-  const row = element("div", "editor-row");
-  const label = make("span", "quota-label", "editor-label compact");
+  heading.append(make("h2", "source-name"), make("span", "account-status"));
+  const head = element("div", "panel-head");
+  head.append(make("span", "quota-label", "panel-label"), make("span", "plan", "row-tag"));
   const body = element("div", "editor-body");
   const list = element("div", "quota-list");
   list.setAttribute("aria-live", "polite");
@@ -628,9 +626,8 @@ function createPanel() {
   notice.setAttribute("role", "status");
   notice.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
   notice.append(make("span", "notice-text"));
-  body.append(list, notice);
-  row.append(label, body);
-  detail.append(heading, row);
+  body.append(head, list, notice);
+  detail.append(heading, body);
   return {
     elements, detail, accountStatus: elements["account-status"],
     usageResult: elements["usage-result"], quotaPolicy: elements["quota-policy"], notice,
@@ -656,9 +653,6 @@ function providerRow(id) {
   main.type = "button";
   const panel = createPanel();
   main.setAttribute("aria-controls", panel.detail.id);
-  const icon = element("span", "provider-icon");
-  icon.setAttribute("aria-hidden", "true");
-  icon.innerHTML = accountIcon;
   const copy = element("span", "provider-copy");
   const title = element("span", "provider-title");
   const name = element("strong", "provider-name");
@@ -675,7 +669,7 @@ function providerRow(id) {
   const chevron = element("span", "chevron");
   chevron.setAttribute("aria-hidden", "true");
   chevron.innerHTML = chevronIcon;
-  main.append(icon, copy, meta, chevron);
+  main.append(copy, meta, chevron);
   main.addEventListener("click", () => void selectProvider(id));
   const gear = element("button", "icon-button row-settings");
   gear.type = "button";
@@ -688,7 +682,7 @@ function providerRow(id) {
   toggle.append(element("span", "switch-track"));
   toggle.addEventListener("click", () => void toggleEnabled(id));
   row.append(main, gear, toggle);
-  node = { panel, row, main, icon, name, defaultTag, disabledTag, autoTag, sub, meta, metaText, gear, toggle };
+  node = { panel, row, main, name, defaultTag, disabledTag, autoTag, sub, meta, metaText, gear, toggle };
   rowNodes.set(id, node);
   return node;
 }
@@ -700,7 +694,8 @@ function renderProviders() {
     const node = providerRow(provider.id);
     const panel = node.panel;
     renderAccountStatus(panel, confirmed);
-    panel.detail.hidden = !panel.expanded;
+    panel.detail.className = panel.expanded ? "editor open" : "editor";
+    panel.detail.inert = !panel.expanded;
     panel.elements["quota-label"].textContent = t.quotaLabel;
     const state = String(provider.status || "unknown");
     const enabled = isEnabled(provider);
@@ -1268,7 +1263,6 @@ function openSettings(sourceId) {
     suspended: false,
   };
   settingsNameInput.value = base.name;
-  byId("settings-icon").innerHTML = accountIcon;
   renderSettings();
   settingsDialog.showModal();
   settingsNameInput.focus?.();
@@ -1315,6 +1309,10 @@ async function setDefaultAccount() {
 }
 
 function renderSettings() {
+  withDialogHeight(settingsDialog, paintSettings);
+}
+
+function paintSettings() {
   const session = settings;
   if (!session) return;
   const provider = settingsProvider();
@@ -1331,7 +1329,7 @@ function renderSettings() {
   byId("settings-default-status").hidden = !isDefault;
   byId("settings-default-status-text").textContent = t.currentDefault;
   defaultButton.hidden = isDefault;
-  defaultButton.textContent = defaultAccountBusy ? t.saving : t.setDefault;
+  defaultButton.textContent = t.setDefault;
   defaultButton.setAttribute("aria-busy", String(defaultAccountBusy));
   defaultButton.disabled = busy || isDefault || !provider;
   const nameMissing = !session.draft.name.trim();
@@ -1348,7 +1346,7 @@ function renderSettings() {
   const dirty = Object.keys(settingsChanges(session)).length > 0;
   const saving = session.busy === "save";
   settingsSave.disabled = busy || !dirty || nameMissing || !provider;
-  settingsSave.textContent = saving ? t.saving : t.saveName;
+  settingsSave.textContent = t.saveName;
   settingsSave.setAttribute("aria-busy", String(saving));
   settingsCancel.disabled = busy;
   closeSettingsButton.disabled = busy;
@@ -1367,14 +1365,15 @@ function renderSettingsAccount(session, view) {
   const armed = session.removeArmed;
   const remove = byId("settings-remove");
   remove.className = "button small danger" + (armed ? " armed" : "");
-  remove.textContent =
-    session.busy === "remove" ? t.removing : armed ? t.confirmRemove : t.remove;
+  remove.textContent = armed ? t.confirmRemove : t.remove;
   remove.disabled = busy || !view;
   remove.setAttribute("aria-busy", String(session.busy === "remove"));
   byId("settings-remove-keep").hidden = !armed;
   byId("settings-remove-keep").disabled = busy;
-  byId("settings-remove-hint").textContent = armed ? t.confirmHint : t.removeHint;
-  byId("settings-danger").className = "danger-zone" + (armed ? " armed" : "");
+  byId("settings-remove-hint").textContent = armed
+    ? t.confirmHint(providerName(view))
+    : t.removeHint;
+  byId("settings-danger").className = "settings-section danger-zone" + (armed ? " armed" : "");
 }
 
 // Where adding an account lives right now: the heading button, or the empty
@@ -1587,8 +1586,29 @@ function savedLoginProvider() {
   return providers.find((p) => p.id === login.savedId) || null;
 }
 
+// A dialog's top edge stays put and only its bottom edge travels when its
+// content changes height, so the control the user is acting on does not move.
+function withDialogHeight(dialog, paint) {
+  const before = dialog.getBoundingClientRect().height;
+  paint();
+  const after = dialog.getBoundingClientRect().height;
+  if (before === after || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  dialog.animate(
+    [
+      { height: `${before}px`, overflow: "hidden" },
+      { height: `${after}px`, overflow: "hidden" },
+    ],
+    // String copy of --snap: WAAPI cannot read a custom property.
+    { duration: 200, easing: "cubic-bezier(.32,.72,0,1)" },
+  );
+}
+
 // Render the whole dialog from `login` and the session flags.
 function renderLogin() {
+  withDialogHeight(loginDialog, paintLogin);
+}
+
+function paintLogin() {
   const { phase, method } = login;
   const live = Boolean(activeSessionId);
   const renewing = Boolean(loginSourceId);
@@ -1682,8 +1702,6 @@ function focusLoginAction() {
 }
 
 function resetLogin(phase) {
-  window.clearTimeout(copyTimers.get(copyUrlButton));
-  copyUrlButton.textContent = t.copyUrl;
   // A token never outlives the submission that read it.
   patInput.value = "";
   Object.assign(login, {
@@ -1972,25 +1990,13 @@ async function copyString(value) {
   return copied;
 }
 
-function flashCopied(button) {
-  button.textContent = t.copiedShort;
-  window.clearTimeout(copyTimers.get(button));
-  copyTimers.set(
-    button,
-    window.setTimeout(() => {
-      button.textContent = t.copyUrl;
-    }, 1600),
-  );
-}
-
-async function copyField(field, button) {
+async function copyField(field) {
   const sessionId = activeSessionId;
   const copied = await copyText(field);
   // The session may have ended while the clipboard call was pending.
   if (activeSessionId !== sessionId || devicePanel.hidden) return;
   if (copied) {
     login.note = "copiedUrl";
-    flashCopied(button);
   } else {
     login.note = "copyFailed";
     field.focus?.();
@@ -2009,7 +2015,7 @@ async function copyModelId(model, button) {
     window.setTimeout(() => {
       button.removeAttribute("data-state");
       button.setAttribute("title", t.copyId);
-    }, 1600),
+    }, 2000),
   );
 }
 
@@ -2054,7 +2060,7 @@ doneButton.addEventListener("click", () => completeLogin());
 usageButton.addEventListener("click", () => void queryUsage());
 copyUrlButton.addEventListener(
   "click",
-  () => void copyField(verifyUrl, copyUrlButton),
+  () => void copyField(verifyUrl),
 );
 methodButtons.pat.addEventListener("click", () => setLoginMethod("pat"));
 methodButtons.device.addEventListener("click", () => setLoginMethod("device"));
