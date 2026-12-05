@@ -253,6 +253,11 @@ class FetchUsageTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(QoderAuthError):
             await self._fetch(lambda request: httpx.Response(401, text="{}"))
 
+    async def test_an_expired_login_is_not_read_as_an_unknown_envelope(self) -> None:
+        expired = {"code": "105", "message": "Login expired"}
+        with self.assertRaises(QoderAuthError):
+            await self._fetch(lambda request: httpx.Response(200, json=expired))
+
     async def test_a_missing_token_never_reaches_qoder(self) -> None:
         calls = 0
 

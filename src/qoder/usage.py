@@ -20,7 +20,7 @@ from typing import Any
 import httpx
 
 from .constants import ACCOUNT_USAGE_PATH, CLIENT_TYPE, OPENAPI_HOST
-from .errors import QoderError, raise_for_status
+from .errors import QoderAuthError, QoderError, is_login_expired, raise_for_status
 
 _USAGE_TIMEOUT = 15.0
 
@@ -240,4 +240,8 @@ async def fetch_usage(
     )
     if response.status_code != 200:
         raise_for_status(response.status_code, response.text)
+    if is_login_expired(response.text):
+        # Qoder answers an expired login with HTTP 200 and a body the parser
+        # would read as an envelope with no display mode in it.
+        raise QoderAuthError(response.status_code, "Qoder says the login expired.")
     return parse_usage(response.text)
