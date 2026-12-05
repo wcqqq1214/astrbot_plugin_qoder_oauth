@@ -119,7 +119,41 @@ def text_reply(text: str) -> bytes:
     )
 
 
+def billed_reply(text: str, credits: float, original: float) -> bytes:
+    final = chunk(text, finish_reason="stop")
+    final["usage"] = {
+        "prompt_tokens": 12,
+        "completion_tokens": 3,
+        "credits": credits,
+        "original_credits": original,
+        "billable": True,
+    }
+    return sse(data_line(final), 'data:{"body":"DONE"}')
+
+
 def tool_reply(name: str, arguments: dict[str, Any]) -> bytes:
+    """A native tool call, as Qoder's stream carries it."""
+    call = {
+        "index": 0,
+        "id": "call_function_1",
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(arguments)},
+    }
+    return sse(
+        data_line(
+            {
+                "id": "chatcmpl-1",
+                "created": 1,
+                "model": "auto",
+                "choices": [{"index": 0, "delta": {"tool_calls": [call]}}],
+            }
+        ),
+        data_line(chunk("", finish_reason="tool_calls")),
+    )
+
+
+def frame_reply(name: str, arguments: dict[str, Any]) -> bytes:
+    """A tool call a model wrote as a frame in its text."""
     frame = (
         protocol.TOOL_CALL_OPEN
         + json.dumps({"name": name, "arguments": arguments})
@@ -179,6 +213,7 @@ class FakeQoder:
         self.chat_reply = text_reply("Hello")
         self.refresh_status = 200
         self.usage_envelope = USAGE_ENVELOPE
+        self.catalogue_status = 200
         self.requests: list[dict[str, Any]] = []
         self.chat_calls = 0
 
@@ -240,6 +275,8 @@ class FakeQoder:
         if path == "/sash/api/v2/me/usage":
             return httpx.Response(200, json=self.usage_envelope)
         if path == "/algo/api/v2/model/list":
+            if self.catalogue_status != 200:
+                return httpx.Response(self.catalogue_status, json={"message": "no"})
             return httpx.Response(200, json=CATALOGUE)
         if path == "/api/v1/deviceToken/poll":
             return httpx.Response(
@@ -435,6 +472,53 @@ class StreamingTest(PluginTestCase):
         instance = self.make_provider()
         self.assertEqual(await instance.get_models(), ["Qwen3.8-Flash", "Qwen3.8-Max"])
 
+    async def test_the_catalogue_falls_back_to_the_shipped_list(self) -> None:
+        self.qoder.catalogue_status = 503
+        instance = self.make_provider()
+        self.assertIn("MiniMax-M4", await instance.get_models())
+
+    async def test_a_model_the_catalogue_lacks_is_refused(self) -> None:
+        instance = self.make_provider()
+        with self.assertRaises(Exception) as caught:
+            await self.stream(instance, prompt="hi", model="qoder/gpt-9")
+        self.assertEqual(
+            str(caught.exception), messages.text("error.model_unknown", model="gpt-9")
+        )
+        self.assertEqual(self.qoder.chat_calls, 0)
+        await instance.terminate()
+
+    async def test_the_sampling_fields_of_the_extra_body_reach_the_wire(self) -> None:
+        instance = provider.ProviderQoder(
+            {
+                "id": MODEL_ID,
+                "type": PT,
+                "provider_source_id": PT,
+                "model": MODEL_ID,
+                "timeout": 5,
+                "custom_extra_body": {
+                    "temperature": 0.5,
+                    "top_p": 0.9,
+                    "stop": ["###"],
+                },
+            },
+            {},
+        )
+        await self.stream(instance, prompt="hi")
+        parameters = json.loads(self.qoder.chat_bodies()[-1])["parameters"]
+        self.assertEqual(parameters["temperature"], 0.5)
+        self.assertEqual(parameters["top_p"], 0.9)
+        self.assertNotIn("stop", parameters)
+        await instance.terminate()
+
+    async def test_the_credits_a_reply_cost_are_kept_for_the_account(self) -> None:
+        self.qoder.chat_reply = billed_reply("Hello", 9.7313, 12.1641)
+        instance = self.make_provider()
+        await self.stream(instance, prompt="hi")
+        cost = qoder_client.last_cost("acc-1")
+        assert cost is not None
+        self.assertEqual((cost["credits"], cost["original_credits"]), (9.7313, 12.1641))
+        await instance.terminate()
+
 
 class ToolCallTest(PluginTestCase):
     async def test_a_tool_call_round_trips(self) -> None:
@@ -445,8 +529,11 @@ class ToolCallTest(PluginTestCase):
         self.assertEqual(final.role, "tool")
         self.assertEqual(final.tools_call_name, ["get_weather"])
         self.assertEqual(final.tools_call_args, [{"city": "Paris"}])
-        self.assertTrue(final.tools_call_ids[0].startswith("call_"))
-        self.assertIn("get_weather", self.qoder.chat_bodies()[-1])
+        self.assertEqual(final.tools_call_ids, ["call_function_1"])
+        offered = json.loads(self.qoder.chat_bodies()[-1])["tools"]
+        self.assertEqual(
+            [tool["function"]["name"] for tool in offered], ["get_weather"]
+        )
 
         # AstrBot runs the tool and sends the result back as the next turn.
         self.qoder.chat_reply = text_reply("It is sunny in Paris.")
@@ -475,14 +562,22 @@ class ToolCallTest(PluginTestCase):
             instance, prompt=None, func_tool=_Tools(), tool_calls_result=result
         )
         self.assertEqual(self.chain_text(responses[-1]), "It is sunny in Paris.")
-        replayed = self.qoder.chat_bodies()[-1]
-        self.assertIn("get_weather", replayed)
-        self.assertIn("sunny", replayed)
+        replayed = json.loads(self.qoder.chat_bodies()[-1])
+        assistant, result = replayed["messages"][-2:]
+        self.assertEqual(assistant["role"], "assistant")
+        self.assertEqual(
+            assistant["tool_calls"][0]["function"],
+            {"name": "get_weather", "arguments": '{"city": "Paris"}'},
+        )
+        self.assertEqual(
+            result,
+            {"role": "tool", "tool_call_id": "call_function_1", "content": "sunny"},
+        )
 
     async def test_a_tool_frame_without_tools_is_not_sent_as_a_call(self) -> None:
         # The model asked for a tool AstrBot never offered: the frame is hidden
         # rather than shown as markup, and the turn is reported as empty.
-        self.qoder.chat_reply = tool_reply("get_weather", {"city": "Paris"})
+        self.qoder.chat_reply = frame_reply("get_weather", {"city": "Paris"})
         instance = self.make_provider()
         with self.assertRaises(Exception) as caught:
             await self.stream(instance, prompt="weather?")

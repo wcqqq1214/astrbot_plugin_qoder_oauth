@@ -67,13 +67,23 @@ Administrators can also sign in from a **private chat** with `/qoder_login`; see
 2. Click **Fetch model list**. The plugin reads the models the account can use from Qoder and shows them under **Available models**; click a model to add it.
 3. To pin a model to one account, choose it in the model's **bound account** field; leave it empty to follow the default account.
 
-Model IDs are the names Qoder shows (for example `MiniMax-M4`); the plugin maps each one to Qoder's internal catalogue key. When the catalogue cannot be read, the plugin falls back to `qoder/qfmodel`.
+Model IDs are the names Qoder shows (for example `MiniMax-M4`); the plugin maps each one to Qoder's internal catalogue key.
+
+- **The catalogue is per account**: each account reads its own catalogue. A model the account's catalogue does not have is refused with a prompt to fetch the model list again, never silently replaced with another model.
+- **When the catalogue cannot be read**: the plugin uses its own shipped list (captured on 2026-12-05), and the account page says that the list is the shipped one.
+- **Routing tiers**: `Ultimate`, `Fast` and `Efficient` are entries Qoder routes by tier, not single models; the account page labels them as routing tiers.
+- **Context window**: the default window Qoder's own client uses (200K), raised to the smallest window that holds the request (400K / 1M) only when the request does not fit.
+- **Sampling parameters**: `temperature` and `top_p` in `custom_extra_body` are sent to Qoder; `stop`, `top_k`, `seed` and the like are ignored by Qoder's gateway and are not sent.
+
+> [!NOTE]
+> Verified on 2026-12-05: Qoder's chat endpoint takes no PDF or file input (the content blocks are silently dropped) and returns no image output; images are the only supported input.
 
 ## Accounts and quotas
 
 Manage all accounts under **Plugin Views → providers**:
 
-- **Check quotas**: Click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible.
+- **Check quotas**: Click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible. The panel shows the credits the account's last request cost and what it would have cost without the discount.
+- **Model catalogue**: The bottom of the page lists the models the default account can use, with their price factor, discount, context windows, thinking efforts and off-peak promotion, and can be refreshed by hand.
 - **Edit or disable**: Click the gear icon to rename an account, change routing, sign in again or remove it. Use the toggle on the right to enable or disable an account.
 - **Default account & model bindings**: With multiple accounts, use the gear menu to **Set as default**. A single model is pinned to an account in the model's **bound account** field.
 - **Automatic fallback**: Switch routing to **Automatic fallback** to try other enabled accounts in list order when the current account hits a quota limit, login expiry, or transient network error. Once a reply starts streaming, it will not switch mid-turn.
@@ -87,6 +97,7 @@ Quota can also be queried with the `/qoder_usage` command; see [Commands](#comma
 | `401` login expired | Sign in again | Tries one refresh; asks for a new sign-in when refresh is refused. |
 | `403` plan or account unsupported | This model may not be included in the account's plan | No retry and no account switch. |
 | `429` quota window used up | The quota window is used up; wait for it to reset or switch accounts | Marks the account as cooling and stops calling it; automatic fallback tries the next account. |
+| Model not in the catalogue | Qoder's catalogue has no such model; fetch the model list again | Sends no request and does not switch accounts. |
 
 Qoder's business error codes take precedence: `10605` means queued or temporarily busy, and quota codes mean exhausted credits, even when the HTTP status is `403`. Errors inside the stream receive the same handling. A fresh quota reading with available credits clears the cooldown after a top-up.
 

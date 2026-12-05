@@ -5,10 +5,17 @@
 ### 新增
 
 - 支持图片输入：图片以 `image_url` 内容块发给 Qoder，本地路径与 http 地址由 AstrBot 解析为 data URL，历史消息中的图片也会保留。音频输入仍不支持。
+- 账号页面新增模型目录：列出默认账号可用模型的价格倍数、折扣、上下文窗口、思考档位与错峰优惠，并标出路由档位与免费模型。
+- 额度窗口新增最近一次请求消耗的 credits 及优惠前价格。
 
 ### 变更
 
 - 请求按模型目录声明每个模型的能力：上下文窗口、思考档位与开关、视觉与推理标记，不再对所有模型写死 200K 上下文和 medium 思考档；`custom_extra_body` 可覆盖 `context_length`。
+- 模型目录按账号读取与缓存；目录里没有的模型直接报错，不再悄悄换成 `qoder/qfmodel`。
+- 目录读取失败时改用内置的模型列表（2026-12-05 抓取），并在页面上标明。
+- 上下文窗口按请求大小选择：默认窗口放不下时升到能容纳请求的最小窗口（400K / 1M）。
+- `custom_extra_body` 的 `temperature`、`top_p` 会发给 Qoder；其余采样参数 Qoder 网关会忽略，插件不发送。
+- 工具调用改用 Qoder 原生支持：工具以请求顶层 `tools` 字段发送，助手回合保留 `tool_calls`，结果以 `tool` 回合按调用 ID 回传；不再用系统提示词约定 `<tool_call>` 文本格式（模型仍把调用写成文本帧时照常识别）。
 
 ### 修复
 
@@ -21,10 +28,17 @@
 ### Added
 
 - Image input: images are sent to Qoder as `image_url` content blocks, with AstrBot resolving local paths and http addresses to data URLs, and images in the conversation history are kept. Audio input is still unsupported.
+- Model catalogue on the account page: the default account's models with their price factor, discount, context windows, thinking efforts and off-peak promotion, with routing tiers and free models labelled.
+- The quota panel shows the credits the last request cost and what it would have cost without the discount.
 
 ### Changed
 
 - Declare each model's own capabilities from the catalogue: context window, thinking effort and switch, vision and reasoning flags, instead of a fixed 200K context and medium effort for every model; `custom_extra_body` can override `context_length`.
+- Read and cache the model catalogue per account; a model the catalogue does not have is refused instead of being silently replaced with `qoder/qfmodel`.
+- Fall back to the shipped model list (captured on 2026-12-05) when the catalogue cannot be read, and say so on the page.
+- Choose the context window by request size: raise it to the smallest window that holds the request (400K / 1M) only when the default window does not.
+- Send `temperature` and `top_p` from `custom_extra_body` to Qoder; the other sampling parameters are ignored by Qoder's gateway and are not sent.
+- Use Qoder's native tool calling: tools go out in the request's top-level `tools` field, an assistant turn keeps its `tool_calls` and a result comes back as a `tool` turn naming the call it answers, instead of a `<tool_call>` text format taught in the system prompt (a call a model still writes as a text frame is read as before).
 
 ### Fixed
 

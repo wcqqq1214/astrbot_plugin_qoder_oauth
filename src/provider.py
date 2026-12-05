@@ -56,11 +56,12 @@ from .provider_routing import (
 )
 from .qoder import protocol
 from .qoder.constants import DEFAULT_MODEL_KEY, PROVIDER_KEY
-from .qoder.errors import QoderAuthError, QoderError
+from .qoder.errors import QoderAuthError, QoderError, UnknownModelError
+from .qoder.models import offline_models
 from .source_editor import HookCompatibilityError
 from .transport_pool import TransportPool
 
-#: The model AstrBot falls back to when the catalogue cannot be read.
+#: The model a provider instance uses when its configuration names none.
 DEFAULT_MODEL_ID = f"{PROVIDER_KEY}/{DEFAULT_MODEL_KEY}"
 _DEFAULT_TIMEOUT_SECONDS = 120
 
@@ -117,6 +118,8 @@ def _localize_provider_error(
         if isinstance(exc, CredentialPersistenceError):
             return messages.text("provider.save_failed", lang=lang)
         return messages.text("provider.source_error", lang=lang)
+    if isinstance(exc, UnknownModelError):
+        return messages.text(exc.message_key, lang=lang, model=exc.model)
     if isinstance(exc, QoderError):
         key = exc.message_key
         return messages.text(key if messages.has(key) else "error.upstream", lang=lang)
@@ -385,6 +388,7 @@ class ProviderQoder(Provider):
         *,
         model: str,
         with_tools: bool,
+        account: str,
     ) -> LLMResponse:
         """Fold the stream into the complete response AstrBot expects last."""
         completion = protocol.aggregate_completion(chunks, requested_model=model)
@@ -416,6 +420,14 @@ class ProviderQoder(Provider):
                 response.tools_call_ids.append(str(call.get("id") or ""))
         usage = completion.get("usage")
         if isinstance(usage, dict):
+            qoder_client.record_cost(account, usage)
+            credits = usage.get("credits")
+            if isinstance(credits, (int, float)) and not isinstance(credits, bool):
+                logger.info(
+                    "Qoder billed %s credits for this reply (%s before the discount).",
+                    round(float(credits), 4),
+                    round(float(usage.get("original_credits") or credits), 4),
+                )
             prompt_tokens = int(usage.get("prompt_tokens") or 0)
             cached = int(
                 (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
@@ -531,7 +543,7 @@ class ProviderQoder(Provider):
                             emitted_chunk = True
                             yield response
                     final = self._final_response(
-                        chunks, model=model, with_tools=with_tools
+                        chunks, model=model, with_tools=with_tools, account=source_id
                     )
                 # The agent closes the iterator as soon as it receives the final response.
                 yield final
@@ -720,12 +732,12 @@ class ProviderQoder(Provider):
                 return models
             logger.warning("Qoder model catalogue contained no model IDs.")
         except (CredentialError, QoderAuthError):
-            return [DEFAULT_MODEL_ID]
+            return [model.id for model in offline_models()]
         except Exception as exc:  # noqa: BLE001 - catalogue failure uses offline fallback
             logger.error(
                 "Qoder model catalogue failed: %s", qoder_client.safe_error_summary(exc)
             )
-        return [DEFAULT_MODEL_ID]
+        return [model.id for model in offline_models()]
 
     async def text_chat(
         self,
@@ -819,6 +831,9 @@ class ProviderQoder(Provider):
                     "max_completion_tokens",
                     "context_length",
                     "reasoning_effort",
+                    # The two sampling fields Qoder's gateway passes upstream.
+                    "temperature",
+                    "top_p",
                 ):
                     if key in custom_extra_body:
                         payload[key] = custom_extra_body[key]

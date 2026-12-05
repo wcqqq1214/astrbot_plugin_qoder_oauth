@@ -103,3 +103,5 @@ PAT_PREFIX = "pt-"
 DEFAULT_MODEL_KEY = "qfmodel"
 #: Catalogue entries that are aggregates rather than routable models.
 NON_ROUTABLE_MODEL_KEYS = frozenset({"", "auto", "default"})
+#: Catalogue entries that route inside Qoder instead of naming one model.
+ROUTING_TIER_KEYS = frozenset({"fast", "efficient", "ultimate", "performance", "lite"})

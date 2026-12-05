@@ -17,13 +17,14 @@ from src.credential_store import (
     CredentialSnapshot,
     ReauthenticationRequiredError,
 )
-from src.qoder import auth, codec, protocol, usage
+from src.qoder import auth, codec, models, protocol, usage
 from src.qoder.constants import API_HOST, OPENAPI_HOST, WEB_HOST
 from src.qoder.errors import (
     QoderAuthError,
     QoderHTTPError,
     QoderPlanError,
     QoderQuotaError,
+    UnknownModelError,
 )
 from src.qoder.models import ModelInfo
 from tests.unit.support import FAR
@@ -426,6 +427,76 @@ class CatalogueTest(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(fallback.key, "qfmodel")
 
+    async def test_each_account_reads_its_own_catalogue(self) -> None:
+        listings = {
+            "u-a": {
+                "chat": [
+                    {
+                        "key": "qmodel_38max",
+                        "display_name": "Qwen3.8-Max",
+                        "enable": True,
+                    }
+                ]
+            },
+            "u-b": {
+                "chat": [
+                    {
+                        "key": "mmodel_latest",
+                        "display_name": "MiniMax-M4",
+                        "enable": True,
+                    }
+                ]
+            },
+        }
+        calls: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            uid = request.headers["cosy-user"]
+            calls.append(uid)
+            return json_response(listings[uid])
+
+        async with client_for(handler) as client:
+            first = await qoder_client.model_info(
+                client, snapshot(uid="u-a"), "Qwen3.8-Max"
+            )
+            again = await qoder_client.model_info(
+                client, snapshot(uid="u-a"), "Qwen3.8-Max"
+            )
+            other = await qoder_client.model_info(
+                client, snapshot(uid="u-b"), "MiniMax-M4"
+            )
+            # The other account's model is not this account's; Qoder is asked
+            # once more before it is refused.
+            with self.assertRaises(UnknownModelError) as caught:
+                await qoder_client.model_info(client, snapshot(uid="u-a"), "MiniMax-M4")
+        self.assertEqual(
+            (first.key, again.key, other.key),
+            ("qmodel_38max", "qmodel_38max", "mmodel_latest"),
+        )
+        self.assertEqual(calls, ["u-a", "u-b", "u-a"])
+        self.assertEqual(caught.exception.model, "MiniMax-M4")
+
+    async def test_a_listing_qoder_will_not_serve_is_the_shipped_one(self) -> None:
+        calls = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return json_response({}, 503)
+
+        async with client_for(handler) as client:
+            entries, offline = await qoder_client.catalogue(
+                snapshot(uid="u-3"), client=client
+            )
+            # The shipped catalogue is not kept: the next request asks again.
+            selected = await qoder_client.model_info(
+                client, snapshot(uid="u-3"), "MiniMax-M4"
+            )
+        self.assertTrue(offline)
+        self.assertEqual(entries, models.offline_models())
+        self.assertEqual(selected.key, "mmodel_latest")
+        self.assertEqual(calls, 2)
+
     async def test_an_account_without_an_identity_is_rejected_before_the_call(
         self,
     ) -> None:
@@ -602,6 +673,23 @@ class StreamChatTest(unittest.IsolatedAsyncioTestCase):
                         client, snapshot(), self.PAYLOAD, model=FALLBACK
                     )
                 )
+
+
+class LastCostTest(unittest.TestCase):
+    def test_what_the_last_request_cost_is_kept_per_account(self) -> None:
+        self.assertIsNone(qoder_client.last_cost("acc-cost"))
+        qoder_client.record_cost(
+            "acc-cost", {"credits": 9.73, "original_credits": 12.16, "billable": True}
+        )
+        qoder_client.record_cost("acc-other", {"credits": 0.5})
+        # A usage reading without credits is not a cost.
+        qoder_client.record_cost("acc-cost", {"prompt_tokens": 10})
+        cost = qoder_client.last_cost("acc-cost")
+        assert cost is not None
+        self.assertEqual((cost["credits"], cost["original_credits"]), (9.73, 12.16))
+        other = qoder_client.last_cost("acc-other")
+        assert other is not None
+        self.assertEqual((other["credits"], other["original_credits"]), (0.5, 0.5))
 
 
 class HelperTest(unittest.TestCase):

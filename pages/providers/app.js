@@ -29,6 +29,11 @@ const error = byId("error");
 const loginDialog = byId("login-dialog");
 const closeButton = byId("close-login");
 const providerList = byId("providers");
+const catalogueSection = byId("catalogue");
+const catalogueRows = byId("catalogue-rows");
+const catalogueNote = byId("catalogue-note");
+const catalogueError = byId("catalogue-error");
+const catalogueRefresh = byId("catalogue-refresh");
 const saveError = byId("save-error");
 const settingsDialog = byId("settings-dialog");
 const settingsNameInput = byId("settings-name");
@@ -83,6 +88,13 @@ let cancelling = false;
 let lastUpdated = null;
 let pageErrorMessage = "";
 let saveErrorMessage = "";
+// The default account's model catalogue. It is read on demand rather than
+// with the 30-second refresh: the listing changes rarely and every read asks
+// Qoder for it.
+let catalogue = null;
+let catalogueSourceId = null;
+let catalogueBusy = false;
+let catalogueErrorMessage = "";
 
 // Keep UI-generated messages translatable while preserving server details.
 // The server reports its own errors as stable codes, translated here.
@@ -178,6 +190,8 @@ function applyLocale(locale) {
     "pat-notice": t.patNotice,
     "device-hint": t.deviceHint,
     "copy-url": t.copyUrl,
+    "catalogue-title": t.catalogueTitle,
+    "catalogue-refresh": t.catalogueRefresh,
   }))
     byId(id).textContent = value;
   closeButton.setAttribute("aria-label", t.close);
@@ -189,6 +203,7 @@ function applyLocale(locale) {
   providerList.setAttribute("aria-label", t.title);
   usageButton.setAttribute("title", t.refresh);
   byId("updated").setAttribute("title", t.automatic);
+  renderCatalogue();
 }
 
 applyLocale(context?.locale || bridge.getLocale());
@@ -417,6 +432,7 @@ function showUsageMessage(panel, key) {
   }
   panel.usageResult.replaceChildren(message);
   panel.elements["plan"].hidden = true;
+  panel.cost.hidden = true;
 }
 
 function clearUsage(panel, key) {
@@ -533,6 +549,21 @@ function renderUsage(panel, result) {
   const plan = String(usage.plan || "");
   panel.elements["plan"].textContent = plan;
   panel.elements["plan"].hidden = !plan;
+  // Qoder bills every reply in credits and says what it would have cost
+  // without the discount; the panel shows both while the reply is the latest.
+  const cost = result.last_cost;
+  if (typeof cost?.credits === "number" && Number.isFinite(cost.credits)) {
+    const discounted = cost.original_credits > cost.credits;
+    const when = new Date(cost.at * 1000).toLocaleTimeString(dateLocale, { hour12: false });
+    panel.cost.textContent = t.lastCost(
+      formatAmount(cost.credits),
+      discounted ? formatAmount(cost.original_credits) : "",
+      when,
+    );
+    panel.cost.hidden = false;
+  } else {
+    panel.cost.hidden = true;
+  }
   updateNotice(panel);
 }
 
@@ -601,15 +632,18 @@ function createPanel() {
   const list = element("div", "quota-list");
   list.setAttribute("aria-live", "polite");
   list.append(make("div", "usage-result", "quota-rows"));
+  // What the account's last finished request cost, once one is known.
+  const cost = make("p", "last-cost", "last-cost");
+  cost.hidden = true;
   const notice = make("p", "notice", "notice");
   notice.setAttribute("role", "status");
   notice.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
   notice.append(make("span", "notice-text"));
-  body.append(head, list, notice);
+  body.append(head, list, cost, notice);
   detail.append(heading, body);
   return {
     elements, detail, accountStatus: elements["account-status"],
-    usageResult: elements["usage-result"], notice,
+    usageResult: elements["usage-result"], notice, cost,
     account: {}, expanded: false, lastUsage: null, shownRevision: null,
     usageMessage: "loading", generation: 0, promise: null,
   };
@@ -729,6 +763,140 @@ function renderProviders() {
   // The login result card reads the saved provider from this list.
   if (login.phase === "success") renderLogin();
   syncSettings();
+  syncCatalogue();
+}
+
+// ---------- Model catalogue ----------
+
+function formatWindow(count) {
+  if (!Number.isFinite(count) || count <= 0) return "—";
+  return count >= 1000000
+    ? `${formatAmount(count / 1000000)}M`
+    : `${formatAmount(count / 1000)}K`;
+}
+
+function modelTag(label, kind = "") {
+  return element("span", kind ? `row-tag ${kind}` : "row-tag", label);
+}
+
+// The window Qoder's client picks by default, and the largest one the model
+// offers when that is more.
+function contextText(model) {
+  const windows = Array.isArray(model.windows) ? model.windows : [];
+  const largest = windows.length ? Math.max(...windows) : model.context_length;
+  return largest > model.context_length
+    ? `${formatWindow(model.context_length)} → ${formatWindow(largest)}`
+    : formatWindow(model.context_length);
+}
+
+function effortsNode(model) {
+  const efforts = Array.isArray(model.efforts) ? model.efforts : [];
+  if (!efforts.length) return element("span", "model-none", t.catalogueNoThinking);
+  const wrap = element("span", "model-efforts");
+  efforts.forEach((effort, index) => {
+    if (index) wrap.append(element("span", "model-sep", " / "));
+    const isDefault = effort === model.default_effort;
+    const chip = element("span", isDefault ? "model-effort default" : "model-effort", effort);
+    if (isDefault) chip.setAttribute("title", t.catalogueDefault);
+    wrap.append(chip);
+  });
+  return wrap;
+}
+
+function modelFact(label, value) {
+  const fact = element("div", "model-fact");
+  const cell = element("dd");
+  if (typeof value === "string") cell.textContent = value;
+  else cell.append(value);
+  fact.append(element("dt", "", label), cell);
+  return fact;
+}
+
+// One model: what it is, what a request costs as a multiple of the plan's
+// base credit, and the capabilities a request declares for it.
+function modelRow(model) {
+  const row = element("div", "model-row");
+  const main = element("div", "model-main");
+  const title = element("div", "model-title");
+  title.append(element("strong", "model-name", model.name));
+  if (model.tier) title.append(modelTag(t.catalogueTier));
+  if (model.free) title.append(modelTag(t.catalogueFree, "free"));
+  if (model.promotion) {
+    const badge = model.promotion.badge?.[language] || model.promotion.badge?.en || "";
+    const description =
+      model.promotion.description?.[language] || model.promotion.description?.en || "";
+    const tag = modelTag(badge, "promo");
+    if (description) tag.setAttribute("title", description);
+    title.append(tag);
+  }
+  main.append(title, element("div", "model-key", model.key));
+  const price = element("div", "model-price");
+  price.append(element("strong", "model-rate", `${formatAmount(model.rate)}×`));
+  if (model.rate_was > model.rate)
+    price.append(element("s", "model-rate-was", `${formatAmount(model.rate_was)}×`));
+  const facts = element("dl", "model-facts");
+  facts.append(
+    modelFact(t.catalogueContext, contextText(model)),
+    modelFact(t.catalogueEfforts, effortsNode(model)),
+  );
+  row.append(main, price, facts);
+  return row;
+}
+
+function renderCatalogue() {
+  catalogueSection.hidden = !providers.length;
+  if (!providers.length) return;
+  catalogueRefresh.disabled = catalogueBusy;
+  catalogueRefresh.setAttribute("aria-busy", String(catalogueBusy));
+  const failure = messageText(catalogueErrorMessage);
+  catalogueError.textContent = failure;
+  catalogueError.hidden = !failure;
+  const models = catalogue?.models || [];
+  let note = t.catalogueNote;
+  if (catalogueErrorMessage) note = "";
+  else if (catalogueBusy && !catalogue) note = t.catalogueLoading;
+  else if (catalogue?.offline) note = t.catalogueOffline;
+  else if (catalogue && !models.length) note = t.catalogueEmpty;
+  catalogueNote.textContent = note;
+  catalogueNote.className = "catalogue-note" + (catalogue?.offline ? " offline" : "");
+  catalogueRows.hidden = !models.length;
+  catalogueRows.replaceChildren(...models.map(modelRow));
+}
+
+// The catalogue is the default account's, or the first enabled account's when
+// no default is set.
+function catalogueAccountId() {
+  const wanted = accountRouting?.default_account_id;
+  if (providers.some((provider) => provider.id === wanted)) return wanted;
+  return (providers.find((provider) => isEnabled(provider)) || providers[0])?.id || null;
+}
+
+async function loadCatalogue() {
+  const sourceId = catalogueAccountId();
+  if (!sourceId || catalogueBusy) return;
+  catalogueBusy = true;
+  catalogueErrorMessage = "";
+  renderCatalogue();
+  try {
+    const result = await bridge.apiPost("models/list", { source_id: sourceId });
+    if (result?.status !== "success" || !Array.isArray(result.models))
+      throw new Error(result?.message || "models_failed");
+    catalogue = { models: result.models, offline: Boolean(result.offline) };
+  } catch (reason) {
+    catalogueErrorMessage = reason?.message || "models_failed";
+  } finally {
+    // The account read is remembered even when it failed, so a failing
+    // listing is retried on request rather than on every refresh.
+    catalogueSourceId = sourceId;
+    catalogueBusy = false;
+    syncCatalogue();
+  }
+}
+
+function syncCatalogue() {
+  renderCatalogue();
+  const sourceId = catalogueAccountId();
+  if (sourceId && sourceId !== catalogueSourceId && !catalogueBusy) void loadCatalogue();
 }
 
 async function selectProvider(id) {
@@ -1744,6 +1912,7 @@ startButton.addEventListener("click", () => void submitLogin());
 cancelButton.addEventListener("click", () => void cancelLogin());
 doneButton.addEventListener("click", () => completeLogin());
 usageButton.addEventListener("click", () => void queryUsage());
+catalogueRefresh.addEventListener("click", () => void loadCatalogue());
 copyUrlButton.addEventListener(
   "click",
   () => void copyField(verifyUrl),
@@ -1839,3 +2008,4 @@ document.addEventListener("visibilitychange", () => {
 });
 renderLogin();
 void queryUsage();
+void loadCatalogue();

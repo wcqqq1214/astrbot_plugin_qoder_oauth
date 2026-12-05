@@ -22,6 +22,7 @@ REAUTH_KEY = "error.reauth_required"
 PLAN_KEY = "error.plan_unsupported"
 QUOTA_KEY = "error.quota_exhausted"
 UPSTREAM_KEY = "error.upstream"
+UNKNOWN_MODEL_KEY = "error.model_unknown"
 
 _LOGIN_EXPIRED_CODE = "105"
 _LOGIN_EXPIRED_MESSAGE = "login expired"
@@ -43,6 +44,17 @@ class QoderError(Exception):
 
     def user_message(self) -> str:
         return f"{self.default_message} {self.detail}".strip()
+
+
+class UnknownModelError(QoderError):
+    """The request named a model no catalogue the plugin can read has."""
+
+    message_key = UNKNOWN_MODEL_KEY
+    default_message = "Qoder's catalogue has no such model:"
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+        super().__init__(model)
 
 
 class QoderHTTPError(QoderError):

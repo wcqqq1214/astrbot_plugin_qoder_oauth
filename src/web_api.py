@@ -21,6 +21,7 @@ from .credential_store import (
 )
 from .qoder import auth
 from .qoder.errors import QoderError, QoderHTTPError
+from .qoder.models import ModelInfo
 from .source_editor import HookCompatibilityError
 
 _MAX_LOGIN_SESSIONS = 8
@@ -392,7 +393,71 @@ async def _handle_account_usage() -> Any:
         logger.error("Qoder usage API failed: %s", qoder_client.safe_error_summary(exc))
         return _error_response("usage_failed", 502)
     return json_response(
-        {"status": "success", "usage": usage, "account": account},
+        {
+            "status": "success",
+            "usage": usage,
+            "account": account,
+            "last_cost": qoder_client.last_cost(source_id),
+        },
+        headers=_NO_STORE_HEADERS,
+    )
+
+
+def _model_view(model: ModelInfo) -> dict[str, Any]:
+    """One catalogue entry as the Plugin View reads it."""
+    promotion = model.promotion
+    return {
+        "key": model.key,
+        "name": model.display_name,
+        "tier": model.is_tier,
+        "free": model.free,
+        "rate": model.rate,
+        "rate_was": model.rate_was,
+        "context_length": model.context_length,
+        "windows": list(model.windows),
+        "efforts": list(model.efforts),
+        "default_effort": model.reasoning_effort if model.enable_thinking else "",
+        "thinking": model.enable_thinking,
+        "vision": model.is_vl,
+        "promotion": None
+        if promotion is None
+        else {
+            "active": promotion.active,
+            "discount_factor": promotion.discount_factor,
+            "window_start": promotion.window_start,
+            "window_end": promotion.window_end,
+            "timezone": promotion.timezone,
+            "badge": promotion.badge,
+            "description": promotion.description,
+        },
+    }
+
+
+async def _handle_models_list() -> Any:
+    if message := _login_request_error():
+        return _error_response(message, 403)
+    try:
+        source_id = await _requested_source_id()
+        coordinator = runtime.get_coordinator()
+        snapshot = await coordinator.get_snapshot(source_id, check_cooldown=False)
+        proxy = coordinator.source_settings(source_id)["proxy"] or None
+        entries, offline = await qoder_client.catalogue(snapshot, proxy)
+    except ReauthenticationRequiredError:
+        return json_response({"status": "reauth_required"}, headers=_NO_STORE_HEADERS)
+    except CredentialError as exc:
+        return _error_response(exc.code, 400)
+    except Exception as exc:  # noqa: BLE001 - do not expose provider responses
+        logger.error(
+            "Qoder model catalogue API failed: %s",
+            qoder_client.safe_error_summary(exc),
+        )
+        return _error_response("models_failed", 502)
+    return json_response(
+        {
+            "status": "success",
+            "offline": offline,
+            "models": [_model_view(model) for model in entries],
+        },
         headers=_NO_STORE_HEADERS,
     )
 
@@ -415,6 +480,7 @@ def register_routes(context: Context) -> None:
         ("device/cancel", _handle_device_cancel, "Cancel a Qoder device login"),
         ("account/status", _handle_account_status, "Qoder account status"),
         ("account/usage", _handle_account_usage, "Qoder subscription quota"),
+        ("models/list", _handle_models_list, "Qoder model catalogue"),
     ):
         context.register_web_api(
             "/astrbot_plugin_qoder_oauth/" + route, handler, ["POST"], description

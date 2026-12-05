@@ -428,6 +428,14 @@ summary:focus-visible {
   line-height: 18px;
   white-space: nowrap;
 }
+.row-tag.free {
+  background: var(--ok-soft);
+  color: var(--ok-text);
+}
+.row-tag.promo {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
 /* Disabled is not a health state: dim the identity, keep the status color. */
 .provider-row.disabled .provider-name {
   color: var(--secondary);
@@ -576,6 +584,13 @@ summary:focus-visible {
   font-weight: 400;
   color: var(--muted);
 }
+/* What the account's last finished request cost; quiet, under the pools. */
+.last-cost {
+  margin: -4px 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .notice {
   display: flex;
   align-items: flex-start;
@@ -589,6 +604,112 @@ summary:focus-visible {
   height: 14px;
   margin-top: 3px;
   flex-shrink: 0;
+}
+
+/* ---------- Model catalogue ---------- */
+/* One row per model: what it is, what a request costs, what it can do. */
+.catalogue {
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.catalogue-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.catalogue-copy {
+  flex: 1;
+  min-width: 0;
+}
+.catalogue-title {
+  font-size: 14px;
+  font-weight: var(--bold);
+}
+.catalogue-note {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.catalogue-note.offline {
+  color: var(--warn-text);
+}
+.catalogue .error {
+  margin: 0 16px 12px;
+}
+.catalogue-rows {
+  border-top: 1px solid var(--line);
+}
+.model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 20px;
+  padding: 10px 16px;
+  font-size: 13px;
+}
+.model-row + .model-row {
+  border-top: 1px solid var(--line);
+}
+.model-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.model-name {
+  font-weight: var(--medium);
+}
+.model-key {
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.model-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.model-rate {
+  font-weight: var(--bold);
+}
+.model-rate-was {
+  color: var(--muted);
+}
+.model-facts {
+  display: grid;
+  gap: 2px 10px;
+  margin: 0;
+}
+.model-fact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+.model-fact dt {
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.model-fact dd {
+  margin: 0;
+}
+.model-efforts {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.model-effort.default {
+  color: var(--primary-strong);
+  font-weight: var(--bold);
+}
+.model-sep,
+.model-none {
+  color: var(--muted);
 }
 
 /* ---------- Empty state ---------- */
@@ -1247,6 +1368,16 @@ dialog::backdrop {
   }
   .quota-rows {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* The price and the facts move under the name instead of squeezing it. */
+  .model-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .catalogue-head {
+    padding: 12px;
+  }
+  .model-row {
+    padding: 10px 12px;
   }
   .icon-button {
     width: 44px;

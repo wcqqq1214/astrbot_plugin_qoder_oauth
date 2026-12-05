@@ -9,10 +9,11 @@ client per account; control-plane calls create a short-lived one.
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 
@@ -36,8 +37,11 @@ from .qoder.errors import (
     QoderHTTPError,
     QoderPlanError,
     QoderQuotaError,
+    UnknownModelError,
     raise_for_status,
 )
+
+logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT = httpx.Timeout(30.0)
 _CONNECT_TIMEOUT = 20.0
@@ -81,8 +85,19 @@ def user_for(snapshot: CredentialSnapshot) -> cosy.QoderUser:
         ) from exc
 
 
-#: Catalogue entries by the name or key an AstrBot model ID uses; filled on first use.
-_MODELS: dict[str, models.ModelInfo] = {}
+class _Catalogue(NamedTuple):
+    """One account's models, by the name and key an AstrBot model ID uses."""
+
+    entries: list[models.ModelInfo]
+    offline: bool
+    by_name: dict[str, models.ModelInfo]
+
+
+#: Each account's catalogue, read once. Two accounts on different plans can
+#: see different models under the same name, so the cache is per account.
+_CATALOGUES: dict[str, _Catalogue] = {}
+#: What each account's last finished request cost, in credits.
+_LAST_COST: dict[str, dict[str, float]] = {}
 
 
 def model_name(model: str) -> str:
@@ -94,6 +109,55 @@ def model_name(model: str) -> str:
     return name or DEFAULT_MODEL_KEY
 
 
+async def _catalogue(
+    snapshot: CredentialSnapshot,
+    proxy: str | None = None,
+    *,
+    client: httpx.AsyncClient | None = None,
+    refresh: bool = False,
+) -> _Catalogue:
+    """The account's catalogue, read from Qoder unless it is already known.
+
+    A listing Qoder will not serve is answered with the shipped catalogue and
+    not cached, so the next request asks Qoder again.
+    """
+    account = snapshot.uid or snapshot.source_id
+    cached = _CATALOGUES.get(account)
+    if cached is not None and not refresh:
+        return cached
+    try:
+        entries = await fetch_models(snapshot, proxy, client=client)
+    except QoderAuthError:
+        raise
+    except (QoderHTTPError, httpx.HTTPError) as exc:
+        logger.warning(
+            "Qoder's model listing is unavailable (%s); using the shipped catalogue.",
+            safe_error_summary(exc),
+        )
+        shipped = models.offline_models()
+        return _Catalogue(shipped, True, _index(shipped))
+    catalogue = _Catalogue(entries, False, _index(entries))
+    _CATALOGUES[account] = catalogue
+    return catalogue
+
+
+def _index(entries: list[models.ModelInfo]) -> dict[str, models.ModelInfo]:
+    return {
+        alias: entry for entry in entries for alias in (entry.display_name, entry.key)
+    }
+
+
+async def catalogue(
+    snapshot: CredentialSnapshot,
+    proxy: str | None = None,
+    *,
+    client: httpx.AsyncClient | None = None,
+) -> tuple[list[models.ModelInfo], bool]:
+    """The account's models and whether they are the shipped ones."""
+    result = await _catalogue(snapshot, proxy, client=client, refresh=True)
+    return result.entries, result.offline
+
+
 async def model_info(
     client: httpx.AsyncClient, snapshot: CredentialSnapshot, model: str
 ) -> models.ModelInfo:
@@ -101,20 +165,38 @@ async def model_info(
 
     AstrBot model IDs are the names Qoder shows (``MiniMax-M4``); the keys they
     stand for are opaque (``mmodel_latest``). An ID written as a key resolves
-    to the same entry, and a name the listing does not show is taken as a key
-    with the default capabilities.
+    to the same entry. A name the account's listing does not have is asked of
+    Qoder once more, and refused when it still is not there: sending it as a
+    key would bill the call to something the caller never picked.
     """
     name = model_name(model)
-    if name == DEFAULT_MODEL_KEY and name not in _MODELS:
-        # The offline fallback is already a key; it needs no working catalogue.
-        return models.ModelInfo(key=name, display_name=name)
-    if name not in _MODELS:
-        catalogue = await fetch_models(snapshot, client=client)
-        for entry in catalogue:
-            _MODELS.setdefault(entry.display_name, entry)
-            _MODELS.setdefault(entry.key, entry)
-        _MODELS.setdefault(name, models.ModelInfo(key=name, display_name=name))
-    return _MODELS[name]
+    result = await _catalogue(snapshot, client=client)
+    if name not in result.by_name and not result.offline:
+        result = await _catalogue(snapshot, client=client, refresh=True)
+    entry = result.by_name.get(name)
+    if entry is None:
+        raise UnknownModelError(name)
+    return entry
+
+
+def record_cost(account: str, usage: dict[str, Any]) -> None:
+    """Remember what a finished request cost an account, for the Plugin View."""
+    credits = usage.get("credits")
+    if not isinstance(credits, (int, float)) or isinstance(credits, bool):
+        return
+    original = usage.get("original_credits")
+    _LAST_COST[account] = {
+        "credits": float(credits),
+        "original_credits": float(original)
+        if isinstance(original, (int, float)) and not isinstance(original, bool)
+        else float(credits),
+        "at": time.time(),
+    }
+
+
+def last_cost(account: str) -> dict[str, float] | None:
+    """What the account's last finished request cost, if one is known."""
+    return _LAST_COST.get(account)
 
 
 def chat_url(base_url: str = API_HOST) -> str:
@@ -353,8 +435,9 @@ async def stream_chat(
     """Stream one chat turn as ``chat.completion.chunk`` JSON bytes.
 
     The plaintext body is encoded with Qoder's body codec and signed with the
-    COSY envelope; ``<tool_call>`` frames in the reply are converted to OpenAI
-    ``tool_calls`` deltas by the protocol layer.
+    COSY envelope. The reply's native ``tool_calls`` deltas are forwarded as
+    they came, and a ``<tool_call>`` frame a model wrote in its text is
+    converted to the same by the protocol layer.
     """
     url = chat_url(base_url)
     body = protocol.build_chat_body(payload, model=model)
@@ -381,12 +464,15 @@ async def stream_chat(
 
 
 __all__ = [
+    "catalogue",
     "chat_url",
     "classify_error",
     "fetch_models",
     "fetch_usage",
+    "last_cost",
     "model_info",
     "new_client",
+    "record_cost",
     "refresh_credentials",
     "refresh_device_credentials",
     "safe_error_summary",

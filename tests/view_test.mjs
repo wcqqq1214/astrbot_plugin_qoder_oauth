@@ -227,7 +227,67 @@ const startBodies = [];
 const pollBodies = [];
 const cancelBodies = [];
 const usageBodies = [];
+const modelsBodies = [];
 const hooks = {};
+// The catalogue the default account lists, as the endpoint shapes it.
+const catalogueModels = [
+  {
+    key: "mmodel_latest",
+    name: "MiniMax-M4",
+    tier: false,
+    free: false,
+    rate: 0.16,
+    rate_was: 0.2,
+    context_length: 200000,
+    windows: [200000, 400000, 1000000],
+    efforts: ["low", "medium", "high", "xhigh", "max"],
+    default_effort: "xhigh",
+    thinking: true,
+    vision: true,
+    promotion: null,
+  },
+  {
+    key: "efficient",
+    name: "Efficient",
+    tier: true,
+    free: true,
+    rate: 0,
+    rate_was: 0.1,
+    context_length: 200000,
+    windows: [200000],
+    efforts: [],
+    default_effort: "",
+    thinking: false,
+    vision: true,
+    promotion: null,
+  },
+  {
+    key: "qmodel_38max",
+    name: "Qwen3.8-Max",
+    tier: false,
+    free: false,
+    rate: 0.5,
+    rate_was: 0,
+    context_length: 200000,
+    windows: [200000, 400000, 1000000],
+    efforts: ["low", "medium", "xhigh"],
+    default_effort: "medium",
+    thinking: true,
+    vision: true,
+    promotion: {
+      active: false,
+      discount_factor: 0.4,
+      window_start: "22:00",
+      window_end: "08:00",
+      timezone: "Asia/Singapore",
+      badge: { en: "Off-Peak 60% off", zh: "错峰 4 折" },
+      description: {
+        en: "Off-Peak 60% off (10 PM-8 AM UTC+8)",
+        zh: "错峰时段4折优惠（10 PM-8 AM UTC+8）",
+      },
+    },
+  },
+];
 let contextHandler = null;
 let initialLocale = "zh-CN";
 let revision = 0;
@@ -265,6 +325,10 @@ const defaults = {
     if (["success", "account_changed", "reauth_required"].includes(entry.status))
       payload.account = target ? { ...target } : {};
     return payload;
+  },
+  "models/list": (body) => {
+    modelsBodies.push(body);
+    return { status: "success", offline: false, models: catalogueModels };
   },
   "pat/login": (body) => {
     patBodies.push(body);
@@ -1154,6 +1218,96 @@ await page.queryUsage();
 assert.equal(shown("empty-state"), false);
 assert.equal(shown("add-provider"), true);
 
+// ---------- Model catalogue and per-request cost ----------
+
+await tick();
+assert.equal(modelsBodies.at(-1).source_id, "qoder-pat", "the default account's catalogue loads");
+assert.equal(shown("catalogue"), true);
+assert.equal(text("catalogue-title"), "模型目录");
+assert.equal(text("catalogue-note"), page.strings.zh.catalogueNote);
+const modelRows = ids.get("catalogue-rows").children;
+assert.equal(modelRows.length, catalogueModels.length);
+const modelTags = (row) =>
+  row.children[0].children[0].children.filter((child) => child.className.startsWith("row-tag"));
+// A concrete model: its price, the price it was discounted from, and the
+// windows it offers.
+assert.match(modelRows[0].textContent, /MiniMax-M4.*mmodel_latest/);
+assert.match(modelRows[0].textContent, /0\.16×/);
+assert.match(modelRows[0].textContent, /0\.2×/);
+assert.match(modelRows[0].textContent, /200K → 1M/);
+assert.deepEqual(modelTags(modelRows[0]), []);
+const defaultEffort = modelRows[0].children[2].children[1].children[1].children[0].children.find(
+  (child) => child.className === "model-effort default",
+);
+assert.equal(defaultEffort.textContent, "xhigh");
+assert.equal(defaultEffort.getAttribute("title"), "默认档位");
+// A routing tier that costs nothing is labelled as both.
+assert.deepEqual(modelTags(modelRows[1]).map((tag) => tag.textContent), ["路由档位", "免费"]);
+assert.match(modelRows[1].textContent, /不思考/);
+// The off-peak promotion keeps Qoder's own badge and description.
+const promoTag = modelTags(modelRows[2]).at(-1);
+assert.equal(promoTag.textContent, "错峰 4 折");
+assert.equal(promoTag.getAttribute("title"), "错峰时段4折优惠（10 PM-8 AM UTC+8）");
+
+// A listing Qoder will not serve falls back to the plugin's own list, said so.
+hooks["models/list"] = () => ({ status: "success", offline: true, models: catalogueModels.slice(0, 1) });
+await click(ids.get("catalogue-refresh"));
+assert.equal(text("catalogue-note"), page.strings.zh.catalogueOffline);
+assert.match(ids.get("catalogue-note").className, /offline/);
+assert.equal(ids.get("catalogue-rows").children.length, 1);
+
+// A failed read shows why and keeps the rows already on screen.
+hooks["models/list"] = () => ({ status: "error", message: "models_failed" });
+await click(ids.get("catalogue-refresh"));
+assert.equal(shown("catalogue-error"), true);
+assert.equal(text("catalogue-error"), page.strings.zh.errors.models_failed);
+assert.equal(ids.get("catalogue-rows").children.length, 1);
+resetHooks();
+await click(ids.get("catalogue-refresh"));
+assert.equal(shown("catalogue-error"), false);
+assert.equal(ids.get("catalogue-rows").children.length, catalogueModels.length);
+
+// The catalogue follows the default account.
+const readsBefore = modelsBodies.length;
+hooks["providers/list"] = () => ({
+  providers: accounts.map((account) => ({ ...account })),
+  routing: { default_account_id: "qoder-dev" },
+});
+await page.loadProviders();
+await tick();
+assert.equal(modelsBodies.length, readsBefore + 1);
+assert.equal(modelsBodies.at(-1).source_id, "qoder-dev");
+resetHooks();
+await page.loadProviders();
+await tick();
+
+// The quota panel shows what the account's last request cost, in credits and
+// what it would have cost without the discount.
+const savedPatUsage = usageFor["qoder-pat"];
+const withCost = (credits, original) => () => ({
+  status: "success",
+  usage: {
+    plan: "Pro",
+    enterprise: false,
+    exhausted: false,
+    until_ms: 0,
+    pools: [{ name: "Monthly", used: 10, total: 100, remaining: 90, unit: "credits", resets_at_ms: 0 }],
+  },
+  last_cost: { credits, original_credits: original, at: Math.round(Date.now() / 1000) - 30 },
+});
+usageFor["qoder-pat"] = withCost(9.7313, 12.1641);
+await inspectProvider("qoder-pat");
+assert.equal(ids.get("last-cost").hidden, false);
+assert.match(text("last-cost"), /9\.73/);
+assert.match(text("last-cost"), /优惠前 12\.16/);
+usageFor["qoder-pat"] = withCost(0.5, 0.5);
+await page.queryUsage();
+assert.equal(ids.get("last-cost").hidden, false);
+assert.doesNotMatch(text("last-cost"), /优惠前/);
+usageFor["qoder-pat"] = savedPatUsage;
+await page.queryUsage();
+assert.equal(ids.get("last-cost").hidden, true, "no request yet, nothing to show");
+
 // ---------- Locale handling ----------
 
 contextHandler({ locale: "en-US" });
@@ -1511,5 +1665,6 @@ assert.equal(viewBridgePage.rowNodes.size, accounts.length);
 console.log(
   "View regressions passed: account list and quota pools, PAT and device sign-in, " +
     "settings dialog drafts, default account, " +
+    "model catalogue and per-request cost, " +
     "locales, independent panels, translation completeness and backend code coverage.",
 );

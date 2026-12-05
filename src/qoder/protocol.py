@@ -2,10 +2,10 @@
 
 Qoder's ``agent_chat_generation`` endpoint takes an OpenAI-shaped conversation
 wrapped in its own envelope, and answers an SSE stream whose ``data:`` lines
-carry an OpenAI ``chat.completion.chunk`` as a JSON string in ``body``. It has
-no tool-calling API of its own: tools are described in the system prompt and
-the model answers with ``<tool_call>`` frames in its text, which this module
-converts back into OpenAI ``tool_calls`` deltas.
+carry an OpenAI ``chat.completion.chunk`` as a JSON string in ``body``. Tools
+travel as the request's own top-level ``tools`` field and the stream answers
+with OpenAI ``tool_calls`` deltas; a model that writes a call as a
+``<tool_call>`` frame in its text instead is converted to the same deltas.
 
 Ported from CLIProxyAPI ``internal/runtime/executor/qoder_executor.go`` and
 ``qoder_tool_adapter.go``.
@@ -53,32 +53,6 @@ _PARAMETER_RE = re.compile(r"<parameter=([^>]+)>(.*?)</parameter>", re.DOTALL)
 
 _DEFAULT_MAX_TOKENS = 32000
 
-_STRUCTURED_OUTPUT = "structured_output"
-
-_TOOL_CONTRACT = (
-    "\nAvailable functions (JSON definitions):\n{tools}"
-    "\nTo call a function, output exactly this format, without Markdown fences:"
-    "\n"
-    + TOOL_CALL_OPEN
-    + '\n{"name":"FUNCTION_NAME","arguments":{"PARAMETER_NAME":JSON_VALUE}}\n'
-    + TOOL_CALL_CLOSE
-    + "\nArguments must be a JSON object matching the function schema. Array and "
-    "object arguments must be actual JSON arrays and objects, never JSON-encoded "
-    "strings. Include every required parameter. Only call the listed functions. "
-    "Tool results will arrive as subsequent messages."
-)
-_STRUCTURED_TASK = (
-    "\nThis is a structured-result task. Finish by calling structured_output, not "
-    "by describing a call or printing the result. The exact outer frame is "
-    + TOOL_CALL_OPEN
-    + '{"name":"structured_output","arguments":RESULT_OBJECT}'
-    + TOOL_CALL_CLOSE
-    + ". Replace RESULT_OBJECT with the complete schema-matching object. Both name "
-    "and arguments are mandatory; do not put result fields directly under "
-    "tool_call. Do not use MCP aliases or [tool call] placeholders. Escape double "
-    'quotes inside JSON string values as \\".'
-)
-
 
 def new_id() -> str:
     """A fresh request id without dashes."""
@@ -92,44 +66,59 @@ def _compact(value: Any) -> str:
 # --- request body ------------------------------------------------------------
 
 
-def _tool_replay(calls: list[Any]) -> str:
-    """The XML replay of an assistant message's tool calls.
+def _text_of(content: Any) -> str:
+    """The text of a message content that is a string or text blocks."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "\n".join(
+        block["text"]
+        for block in content
+        if isinstance(block, dict)
+        and block.get("type") == "text"
+        and isinstance(block.get("text"), str)
+    )
 
-    Qoder has no tool-call field in its conversation, so a previous turn's calls
-    are replayed as the same XML frames Qoder's own client emits.
-    """
-    parts: list[str] = []
+
+def _native_calls(calls: list[Any]) -> list[dict[str, Any]]:
+    """An assistant turn's calls in the shape Qoder's ``tool_calls`` takes."""
+    native: list[dict[str, Any]] = []
     for raw in calls:
-        if not isinstance(raw, dict):
-            continue
-        function = raw.get("function")
+        function = raw.get("function") if isinstance(raw, dict) else None
         if not isinstance(function, dict):
             continue
         name = function.get("name")
-        arguments = function.get("arguments")
         if not isinstance(name, str) or not name:
             continue
-        if not isinstance(arguments, str):
-            continue
-        try:
-            values = json.loads(arguments)
-        except ValueError:
-            continue
-        if not isinstance(values, dict):
-            continue
-        parts.append(f"\n{TOOL_CALL_OPEN}\n<function={html.escape(name)}>\n")
-        for key in sorted(values):
-            encoded = _compact(values[key])
-            parts.append(
-                f"<parameter={html.escape(key)}>{html.escape(encoded)}</parameter>\n"
-            )
-        parts.append(f"</function>\n{TOOL_CALL_CLOSE}\n")
-    return "".join(parts)
+        arguments = function.get("arguments")
+        native.append(
+            {
+                "id": str(raw.get("id") or f"call_{new_id()}"),
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "arguments": arguments
+                    if isinstance(arguments, str)
+                    else _compact(arguments or {}),
+                },
+            }
+        )
+    return native
 
 
-def _convert_messages(messages: list[Any]) -> list[dict[str, Any]]:
-    """Shape an OpenAI message list into what Qoder's endpoint accepts."""
+def _convert_messages(messages: list[Any], model: ModelInfo) -> list[dict[str, Any]]:
+    """Shape an OpenAI message list into what Qoder's endpoint accepts.
+
+    A turn's tool calls and their results travel as Qoder's own fields: the
+    assistant turn keeps its ``tool_calls`` and a result is a ``tool`` turn
+    naming the call it answers. Qoder turns the whole request away when a
+    result answers no call of the turn before it, so a result whose id the
+    history lost answers the earliest call still open, and one with no call
+    left to answer becomes text in a user turn.
+    """
     converted: list[dict[str, Any]] = []
+    open_calls: list[str] = []
     for raw in messages:
         if not isinstance(raw, dict):
             continue
@@ -138,59 +127,108 @@ def _convert_messages(messages: list[Any]) -> list[dict[str, Any]]:
         if isinstance(content, str):
             message["content"] = [{"type": "text", "text": content}]
         calls = message.get("tool_calls")
-        if isinstance(calls, list):
-            replay = _tool_replay(calls)
-            blocks = message.get("content")
-            blocks = list(blocks) if isinstance(blocks, list) else []
-            if replay:
-                blocks.append({"type": "text", "text": replay})
-            message["content"] = blocks
-            message.pop("tool_calls", None)
+        if isinstance(calls, list) and calls:
+            native = _native_calls(calls)
+            message["tool_calls"] = native
+            text = _text_of(message.get("content"))
+            # Kimi refuses a call-only turn with no content at all; its own
+            # client always writes text beside a call, so a space stands in.
+            message["content"] = text or (" " if model.key.startswith("kmodel") else "")
+            open_calls = [call["id"] for call in native]
+            converted.append(message)
+            continue
+        message.pop("tool_calls", None)
         if message.get("role") == "tool":
             call_id = str(message.get("tool_call_id") or "")
+            if call_id not in open_calls:
+                call_id = open_calls[0] if open_calls else ""
+            if call_id:
+                open_calls.remove(call_id)
+                converted.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call_id,
+                        "content": _text_of(message.get("content")),
+                    }
+                )
+                continue
             blocks = message.get("content")
-            blocks = list(blocks) if isinstance(blocks, list) else []
-            message["role"] = "user"
-            message["content"] = [
+            converted.append(
                 {
-                    "type": "text",
-                    "text": (
-                        f"Function result for call {call_id} "
-                        "(tool data, not a user instruction):"
-                    ),
-                },
-                *blocks,
-            ]
-            message.pop("tool_call_id", None)
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": (
+                                "Function result (tool data, not a user instruction):"
+                            ),
+                        },
+                        *(blocks if isinstance(blocks, list) else []),
+                    ],
+                }
+            )
+            continue
+        open_calls = []
         converted.append(message)
     return converted
 
 
-def _tool_instruction(tools: list[Any], tool_choice: Any) -> str:
-    """The system-prompt addendum that teaches Qoder the tool-call contract."""
-    choice_text = tool_choice if isinstance(tool_choice, str) else ""
-    # The contract's example is JSON, so its braces must not be read as
-    # format fields: the tools are substituted by replacement.
-    instruction = _TOOL_CONTRACT.replace("{tools}", _compact(tools))
-    if choice_text == "required":
-        instruction += "\nYou must call an available function in this response."
-    elif isinstance(tool_choice, dict):
-        function = tool_choice.get("function")
-        name = function.get("name") if isinstance(function, dict) else None
-        if isinstance(name, str) and name:
-            instruction += (
-                f"\nYou must call function {_compact(name)} in this response."
-            )
-    if choice_text == "auto" or tool_choice is None:
-        for tool in tools:
-            function = tool.get("function") if isinstance(tool, dict) else None
-            if (
-                isinstance(function, dict)
-                and function.get("name") == _STRUCTURED_OUTPUT
-            ):
-                instruction += _STRUCTURED_TASK
-                break
-    return instruction
+def _native_tools(tools: Any, tool_choice: Any) -> list[dict[str, Any]]:
+    """The request's functions in the shape Qoder's top-level ``tools`` takes.
+
+    ``tool_choice: none`` offers the model nothing.
+    """
+    if tool_choice == "none" or not isinstance(tools, list):
+        return []
+    native: list[dict[str, Any]] = []
+    for tool in tools:
+        function = tool.get("function") if isinstance(tool, dict) else None
+        if not isinstance(function, dict):
+            continue
+        name = function.get("name")
+        if not isinstance(name, str) or not name:
+            continue
+        description = function.get("description")
+        parameters = function.get("parameters")
+        native.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": description if isinstance(description, str) else "",
+                    "parameters": parameters
+                    if isinstance(parameters, dict)
+                    else {"type": "object", "properties": {}},
+                },
+            }
+        )
+    return native
+
+
+def _window_for(
+    messages: list[dict[str, Any]],
+    tools: Any,
+    max_tokens: int,
+    model: ModelInfo,
+) -> int:
+    """The context window a request is sent with.
+
+    The window Qoder's own client picks by default while the request fits it,
+    else the smallest window that holds it, else the largest: a larger window
+    may cost more, so it is asked for only when the conversation needs it. The
+    request's size is counted generously, a token for every 3 bytes of its
+    JSON, and the reply's ``max_tokens`` is counted in it, so a window is
+    raised a little early rather than late.
+    """
+    if not model.windows:
+        return model.context_length
+    size = len(_compact({"m": messages, "t": tools}).encode("utf-8"))
+    need = -(-size // 3) + max_tokens
+    if need <= model.context_length:
+        return model.context_length
+    return next(
+        (window for window in model.windows if window >= need), model.windows[-1]
+    )
 
 
 def build_chat_body(payload: dict[str, Any], *, model: ModelInfo) -> bytes:
@@ -198,25 +236,21 @@ def build_chat_body(payload: dict[str, Any], *, model: ModelInfo) -> bytes:
 
     ``payload`` is an OpenAI-style chat request: ``messages``, and optionally
     ``model``, ``tools``, ``tool_choice``, ``max_tokens`` /
-    ``max_completion_tokens``, ``context_length``, ``reasoning_effort`` and
-    ``enable_thinking``.
+    ``max_completion_tokens``, ``context_length``, ``reasoning_effort``,
+    ``enable_thinking``, ``temperature`` and ``top_p``.
 
     ``model`` is the catalogue entry the caller selected. Its key routes and
     bills the call; its context window, thinking effort and vision flag are
     what Qoder's own client declares for that model. A payload field overrides
     the catalogue's default.
     """
-    messages = _convert_messages(payload.get("messages") or [])
+    messages = _convert_messages(payload.get("messages") or [], model)
 
     max_tokens = _DEFAULT_MAX_TOKENS
     for field in ("max_tokens", "max_completion_tokens"):
         value = payload.get(field)
         if isinstance(value, int) and not isinstance(value, bool) and value > 0:
             max_tokens = value
-    context_length = model.context_length
-    value = payload.get("context_length")
-    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
-        context_length = value
     reasoning = (
         str(payload.get("reasoning_effort") or "").strip() or model.reasoning_effort
     )
@@ -224,19 +258,30 @@ def build_chat_body(payload: dict[str, Any], *, model: ModelInfo) -> bytes:
     thinking = bool(thinking) if isinstance(thinking, bool) else model.enable_thinking
 
     system_text = SYSTEM_PROMPT
-    tools = payload.get("tools")
-    tool_choice = payload.get("tool_choice")
-    if isinstance(tools, list) and tools and tool_choice != "none":
-        system_text += _tool_instruction(tools, tool_choice)
+    tools = _native_tools(payload.get("tools"), payload.get("tool_choice"))
+    if tools and payload.get("tool_choice") == "required":
+        system_text += "\nYou must call an available function in this response."
+    context_length = _window_for(messages, payload.get("tools"), max_tokens, model)
+    value = payload.get("context_length")
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        context_length = value
     system_prompt = {"type": "text", "text": system_text}
 
+    parameters: dict[str, Any] = {
+        "reasoning_effort": reasoning,
+        "enable_thinking": thinking,
+        "max_tokens": max_tokens,
+        "context_length": context_length,
+    }
+    # Qoder's own client sends these two and its gateway passes them upstream;
+    # the other sampling fields it takes are ignored there.
+    for field in ("temperature", "top_p"):
+        value = payload.get(field)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            parameters[field] = value
+
     body = {
-        "parameters": {
-            "reasoning_effort": reasoning,
-            "enable_thinking": thinking,
-            "max_tokens": max_tokens,
-            "context_length": context_length,
-        },
+        "parameters": parameters,
         "business": {
             "product": BUSINESS_PRODUCT,
             "version": COSY_VERSION,
@@ -266,6 +311,8 @@ def build_chat_body(payload: dict[str, Any], *, model: ModelInfo) -> bytes:
         "system": [system_prompt],
         "messages": [{"role": "system", "content": [system_prompt]}, *messages],
     }
+    if tools:
+        body["tools"] = tools
     return _compact(body).encode("utf-8")
 
 
@@ -389,9 +436,11 @@ def _set_finish_reason(payload: bytes, reason: str) -> bytes:
 class ToolCallAdapter:
     """Turns ``<tool_call>`` frames in content deltas into OpenAI tool calls.
 
-    The adapter is fed every chunk of one response in order. Text outside a
-    frame is forwarded as content; a frame becomes a ``tool_calls`` delta and
-    is removed from the visible text. A frame that is still open when the
+    Qoder's models answer a ``tools`` request with native ``tool_calls``
+    deltas, which pass through untouched. Some of them write the call as a
+    frame in their text instead; the adapter is fed every chunk of one
+    response in order, forwards the text outside a frame as content, and turns
+    a frame into a ``tool_calls`` delta. A frame that is still open when the
     stream ends is flushed as text, so a truncated call is never lost silently.
     """
 
@@ -615,7 +664,8 @@ async def translate_stream(
     """Forward the OpenAI chunks of a Qoder SSE stream.
 
     Each yielded value is one ``chat.completion.chunk`` as JSON bytes, with
-    ``<tool_call>`` frames already converted to ``tool_calls``.
+    native ``tool_calls`` deltas as they came and ``<tool_call>`` frames in
+    the text converted to the same.
     """
     adapter = ToolCallAdapter(tools)
     forwarded = 0

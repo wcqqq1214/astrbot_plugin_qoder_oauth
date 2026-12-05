@@ -84,11 +84,94 @@ class ParseModelsTest(unittest.TestCase):
             }
         )
         thinking, plain = parsed
-        self.assertEqual(thinking.context_length, 180000)
+        # The default window is what Qoder's own client asks for; the listing's
+        # max_input_tokens is not a window.
+        self.assertEqual(thinking.context_length, 200000)
+        self.assertEqual(thinking.max_input_tokens, 180000)
+        self.assertEqual(thinking.windows, (200000, 1000000))
+        self.assertEqual(thinking.efforts, ("low", "xhigh"))
         self.assertEqual(thinking.reasoning_effort, "xhigh")
         self.assertTrue(thinking.enable_thinking)
+        self.assertEqual(plain.windows, (200000,))
+        self.assertEqual(plain.efforts, ())
         self.assertFalse(plain.enable_thinking)
         self.assertEqual(plain.reasoning_effort, "medium")
+        self.assertTrue(plain.is_tier)
+        self.assertFalse(thinking.is_tier)
+
+    def test_the_listing_states_what_a_model_costs(self) -> None:
+        parsed = models.parse_models(
+            {
+                "app": [
+                    {
+                        "key": "mmodel_latest",
+                        "display_name": "MiniMax-M4",
+                        "enable": True,
+                        "price_factor": 0.16,
+                        "original_price_factor": 0.2,
+                    },
+                    {
+                        "key": "efficient",
+                        "display_name": "Efficient",
+                        "enable": True,
+                        "is_free": True,
+                    },
+                    {
+                        "key": "qmodel_38max",
+                        "display_name": "Qwen3.8-Max",
+                        "enable": True,
+                        "price_factor": 0.5,
+                        "promotion": {
+                            "active": False,
+                            "discount_factor": 0.4,
+                            "before_promotion_price_factor": 0.5,
+                            "window_start": "22:00",
+                            "window_end": "08:00",
+                            "timezone": "Asia/Singapore",
+                            "badge": {"zh": "错峰 4 折", "en": "Off-Peak 60% off"},
+                            "description": {"en": "Off-Peak 60% off"},
+                        },
+                    },
+                    {
+                        "key": "jmodel",
+                        "display_name": "Step-5",
+                        "enable": True,
+                        "price_factor": 0.09,
+                        "promotion": {
+                            "active": True,
+                            "discount_factor": 0.3,
+                            "before_promotion_price_factor": 0.3,
+                        },
+                    },
+                ]
+            }
+        )
+        discounted, free, idle, running = parsed
+        self.assertEqual((discounted.rate, discounted.rate_was), (0.16, 0.2))
+        self.assertFalse(discounted.free)
+        # A price of nothing is free only when no running discount took it there.
+        self.assertEqual((free.rate, free.rate_was, free.free), (0.0, 0.0, True))
+        self.assertEqual(idle.rate, 0.5)
+        self.assertEqual(idle.rate_was, 0.0)
+        self.assertFalse(idle.free)
+        assert idle.promotion is not None
+        self.assertEqual(idle.promotion.badge["zh"], "错峰 4 折")
+        self.assertEqual(idle.promotion.window_start, "22:00")
+        self.assertEqual((running.rate, running.rate_was), (0.09, 0.3))
+        self.assertFalse(running.free)
+
+    def test_the_shipped_catalogue_covers_the_live_line_up(self) -> None:
+        shipped = models.offline_models()
+        self.assertEqual(shipped, list(models.FALLBACK_MODELS))
+        self.assertIn("MiniMax-M4", [model.id for model in shipped])
+        self.assertEqual(
+            [model.key for model in shipped if model.is_tier],
+            ["ultimate", "fast", "efficient"],
+        )
+        self.assertTrue(all(model.windows for model in shipped))
+        self.assertTrue(
+            all(model.enable_thinking == bool(model.efforts) for model in shipped)
+        )
 
     def test_an_empty_listing_has_no_models(self) -> None:
         self.assertEqual(models.parse_models("{}"), [])
