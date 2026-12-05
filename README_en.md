@@ -70,20 +70,30 @@ Administrators can also sign in from a **private chat** with `/qoder_login`; see
 Model IDs are the names Qoder shows (for example `MiniMax-M4`); the plugin maps each one to Qoder's internal catalogue key.
 
 - **The catalogue is per account**: each account reads its own catalogue. A model the account's catalogue does not have is refused with a prompt to fetch the model list again, never silently replaced with another model.
-- **When the catalogue cannot be read**: the plugin uses its own shipped list (captured on 2026-12-05), and the account page says that the list is the shipped one.
-- **Routing tiers**: `Ultimate`, `Fast` and `Efficient` are entries Qoder routes by tier, not single models; the account page labels them as routing tiers.
+- **When the catalogue cannot be read**: the plugin uses its own shipped list (captured on 2026-12-05).
+- **Routing tiers**: `Ultimate`, `Fast` and `Efficient` are entries Qoder routes by tier, not single models.
 - **Context window**: the default window Qoder's own client uses (200K), raised to the smallest window that holds the request (400K / 1M) only when the request does not fit.
 - **Sampling parameters**: `temperature` and `top_p` in `custom_extra_body` are sent to Qoder; `stop`, `top_k`, `seed` and the like are ignored by Qoder's gateway and are not sent.
 
 > [!NOTE]
 > Verified on 2026-12-05: Qoder's chat endpoint takes no PDF or file input (the content blocks are silently dropped) and returns no image output; images are the only supported input.
 
+### Model capabilities
+
+The table lists what Qoder's model catalogue declares (read on 2026-12-05); the plugin sends each request according to the model's own entry.
+
+| Capability | Support |
+| --- | --- |
+| Image input | Every model; images are sent as `image_url` content blocks. |
+| Tool calls | Every model, through Qoder's native tool calling. |
+| Reasoning | Every model except `Fast`, `Efficient`, `Kimi-K3.1-Pro` and `Kimi-K2.8-Preview`, which offer no thinking efforts. |
+| Context window | 200K by default, raised to 400K or 1M when a request does not fit; `Efficient` is fixed at 200K. |
+
 ## Accounts and quotas
 
 Manage all accounts under **Plugin Views → providers**:
 
 - **Check quotas**: Click an account row to expand its quota panel, refreshed every 30 seconds while the page is visible. The panel shows the credits the account's last request cost and what it would have cost without the discount.
-- **Model catalogue**: The bottom of the page lists the models the default account can use, with their price factor, discount, context windows, thinking efforts and off-peak promotion, and can be refreshed by hand.
 - **Edit or disable**: Click the gear icon to rename an account, change routing, sign in again or remove it. Use the toggle on the right to enable or disable an account.
 - **Default account & model bindings**: With multiple accounts, use the gear menu to **Set as default**. A single model is pinned to an account in the model's **bound account** field.
 - **Automatic fallback**: Switch routing to **Automatic fallback** to try other enabled accounts in list order when the current account hits a quota limit, login expiry, or transient network error. Once a reply starts streaming, it will not switch mid-turn.
