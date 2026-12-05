@@ -458,7 +458,7 @@ async def stream_chat(
         if on_open is not None:
             on_open()
         async for chunk in protocol.translate_stream(
-            protocol.iter_sse_lines(response), tools=payload.get("tools")
+            protocol.iter_sse_lines(response), tools=protocol.native_tools(payload)
         ):
             yield chunk
 

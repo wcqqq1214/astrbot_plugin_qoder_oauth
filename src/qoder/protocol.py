@@ -177,12 +177,15 @@ def _convert_messages(messages: list[Any]) -> list[dict[str, Any]]:
     return converted
 
 
-def _native_tools(tools: Any, tool_choice: Any) -> list[dict[str, Any]]:
-    """The request's functions in the shape Qoder's top-level ``tools`` takes.
+def native_tools(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """The functions a request built from ``payload`` offers the model.
 
-    ``tool_choice: none`` offers the model nothing.
+    ``tool_choice: none`` offers the model nothing. The request body and the
+    reading of its reply both go through here, so the reply is read with the
+    tools the request really sent.
     """
-    if tool_choice == "none" or not isinstance(tools, list):
+    tools = payload.get("tools")
+    if payload.get("tool_choice") == "none" or not isinstance(tools, list):
         return []
     native: list[dict[str, Any]] = []
     for tool in tools:
@@ -286,7 +289,7 @@ def build_chat_body(payload: dict[str, Any], *, model: ModelInfo) -> bytes:
     thinking = bool(thinking) if isinstance(thinking, bool) else model.enable_thinking
 
     system_text = SYSTEM_PROMPT
-    tools = _native_tools(payload.get("tools"), payload.get("tool_choice"))
+    tools = native_tools(payload)
     if tools and payload.get("tool_choice") == "required":
         system_text += "\nYou must call an available function in this response."
     context_length = _window_for(messages, payload.get("tools"), max_tokens, model)

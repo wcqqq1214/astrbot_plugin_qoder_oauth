@@ -842,7 +842,9 @@ class ProviderQoder(Provider):
             async with aclosing(
                 self._stream_with_current_credentials(
                     payload,
-                    with_tools=bool(tools),
+                    # The reply counts as a tool call only when the request
+                    # offered the tools it names.
+                    with_tools=bool(tools and tool_choice != "none"),
                     request_max_retries=request_max_retries,
                 )
             ) as stream:

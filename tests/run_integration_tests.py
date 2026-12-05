@@ -605,6 +605,16 @@ class ToolCallTest(PluginTestCase):
         self.assertEqual(str(caught.exception), messages.text("error.empty_reply"))
         self.assertNotIn("tool_calls", self.qoder.chat_bodies()[-1])
 
+    async def test_a_tool_frame_is_not_a_call_when_tools_are_switched_off(self) -> None:
+        self.qoder.chat_reply = frame_reply("get_weather", {"city": "Paris"})
+        instance = self.make_provider()
+        with self.assertRaises(Exception) as caught:
+            await self.stream(
+                instance, prompt="weather?", func_tool=_Tools(), tool_choice="none"
+            )
+        self.assertEqual(str(caught.exception), messages.text("error.empty_reply"))
+        self.assertNotIn("tools", json.loads(self.qoder.chat_bodies()[-1]))
+
 
 class ErrorTest(PluginTestCase):
     async def test_a_metadata_only_chunk_does_not_disable_retry(self) -> None:
