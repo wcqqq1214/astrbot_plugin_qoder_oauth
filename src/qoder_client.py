@@ -303,7 +303,8 @@ def usage_to_dict(reading: quota.Usage) -> dict[str, Any]:
                 "remaining": pool.remaining,
                 "unit": pool.unit,
                 "resets_at_ms": pool.resets_at_ms,
-                "expires_at_ms": pool.expires_at_ms,
+                # A package with nothing left has nothing left to expire.
+                "expires_at_ms": pool.expires_at_ms if pool.remaining > 0 else 0,
             }
             for pool in reading.pools
         ],

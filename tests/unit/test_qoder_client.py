@@ -17,7 +17,7 @@ from src.credential_store import (
     CredentialSnapshot,
     ReauthenticationRequiredError,
 )
-from src.qoder import auth, codec, protocol
+from src.qoder import auth, codec, protocol, usage
 from src.qoder.constants import API_HOST, OPENAPI_HOST, WEB_HOST
 from src.qoder.errors import (
     QoderAuthError,
@@ -644,6 +644,16 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(API_HOST, "https://api3.qoder.sh")
         self.assertEqual(OPENAPI_HOST, "https://openapi.qoder.sh")
         self.assertEqual(WEB_HOST, "https://qoder.com")
+
+    def test_a_package_with_nothing_left_shows_no_expiry(self) -> None:
+        spent = usage.QuotaPool(
+            name="act-1", used=1000, total=1000, expires_at_ms=1796659139000
+        )
+        left = usage.QuotaPool(
+            name="act-2", used=0, total=1000, expires_at_ms=1796659139000
+        )
+        pools = qoder_client.usage_to_dict(usage.Usage(pools=(spent, left)))["pools"]
+        self.assertEqual([pool["expires_at_ms"] for pool in pools], [0, 1796659139000])
 
 
 if __name__ == "__main__":

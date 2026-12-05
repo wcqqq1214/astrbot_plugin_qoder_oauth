@@ -119,6 +119,32 @@ class ParseUsageTest(unittest.TestCase):
         self.assertEqual(pool.expires_at_ms, 1796659139000)
         self.assertEqual(pool.resets_at_ms, 0)
 
+    def test_two_packages_under_one_title_are_numbered(self) -> None:
+        title = [
+            {
+                "dimension": "title",
+                "valueI18n": {
+                    "en-US": "SOTA Exclusive Credits",
+                    "zh-CN": "SOTA 专属积分",
+                },
+            }
+        ]
+        parsed = usage.parse_usage(
+            envelope(
+                dedicatedResourcePackages=[
+                    {"name": "act-1", "total": 100, "used": 0, "displayLabels": title},
+                    {"name": "act-2", "total": 50, "used": 0, "displayLabels": title},
+                ]
+            )
+        )
+        self.assertEqual(
+            [pool.titles for pool in parsed.pools],
+            [
+                {"en-US": "SOTA Exclusive Credits", "zh-CN": "SOTA 专属积分"},
+                {"en-US": "SOTA Exclusive Credits 2", "zh-CN": "SOTA 专属积分 2"},
+            ],
+        )
+
     def test_an_account_out_of_every_pool_is_exhausted(self) -> None:
         parsed = usage.parse_usage(
             envelope(

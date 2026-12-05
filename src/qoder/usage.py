@@ -13,7 +13,7 @@ with a Personal Access Token, which has no device token.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
@@ -190,10 +190,21 @@ def parse_usage(envelope: Any) -> Usage:
             pools.append(pool)
     dedicated = field("dedicatedResourcePackages", "dedicated_resource_packages")
     if isinstance(dedicated, list):
+        seen_titles: list[dict[str, str]] = []
         for entry in dedicated:
             pool = _pool(entry, "Dedicated credits", granted=True)
-            if pool is not None:
-                pools.append(pool)
+            if pool is None:
+                continue
+            # Two grants can carry one title; number the second so that each
+            # reads as its own package.
+            count = seen_titles.count(pool.titles) + 1
+            seen_titles.append(pool.titles)
+            if pool.titles and count > 1:
+                pool = replace(
+                    pool,
+                    titles={k: f"{v} {count}" for k, v in pool.titles.items()},
+                )
+            pools.append(pool)
     if not pools:
         # A free account's pools are zero: Qoder's own client shows 0/0 and
         # counts the account as out of credits, so say so rather than nothing.
