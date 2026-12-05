@@ -141,6 +141,6 @@ Qoder 的登录凭据会过期。插件会先使用刷新令牌续期，再尝�
 
 测试与发布流程见[开发说明](https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/blob/main/docs/development.md)，账号存储、路由规则与 WebUI 接口见[接口说明](https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/blob/main/docs/provider-routing-api.md)。
 
-协议层移植自 [CLIProxyAPI](https://github.com/ufec/CLIProxyAPI)（MIT），部分实现参考了 [magpie 的 Qoder 插件](https://github.com/magpie-community/plugins)，详见 [NOTICE.md](NOTICE.md)。
+协议层移植自 [CLIProxyAPI](https://github.com/ufec/CLIProxyAPI)（[router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) 的 fork，MIT），部分实现参考了 [magpie 的 Qoder 插件](https://github.com/magpie-community/plugins)，详见 [NOTICE.md](NOTICE.md)。
 
 本项目采用 [AGPL-3.0](LICENSE) 许可证。

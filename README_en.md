@@ -141,6 +141,6 @@ At first sign-in the plugin generates a random UUID v4 device identifier for eac
 
 See the [development guide](https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/blob/main/docs/development.md) for testing and release workflows, and the [API guide](https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/blob/main/docs/provider-routing-api.md) for account storage, routing rules and WebUI endpoints.
 
-The protocol layer is ported from [CLIProxyAPI](https://github.com/ufec/CLIProxyAPI) (MIT), and parts of this plugin were informed by [magpie's Qoder plugin](https://github.com/magpie-community/plugins); see [NOTICE.md](NOTICE.md).
+The protocol layer is ported from [CLIProxyAPI](https://github.com/ufec/CLIProxyAPI) (a fork of [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI), MIT), and parts of this plugin were informed by [magpie's Qoder plugin](https://github.com/magpie-community/plugins); see [NOTICE.md](NOTICE.md).
 
 Licensed under [AGPL-3.0](LICENSE).
