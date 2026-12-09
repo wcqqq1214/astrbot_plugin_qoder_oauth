@@ -14,7 +14,7 @@
 - `login.py`, `usage.py`, `messages.py`: PAT and device login sessions, quota queries and cooldown calculation, localized chat replies.
 - `web_api.py`: authenticated WebUI endpoints under `/astrbot_plugin_qoder_oauth/`.
 
-WebUI assets live under `pages/providers/` (translations in `strings.js`, the Qoder mark inline in `index.html`). See [the routing & API guide](provider-routing-api.md) for endpoint and dispatch details.
+WebUI assets live under `pages/providers/` (translations in `strings.js`, the Qoder mark inline in `index.html`, the sidebar icon in `icon.svg`). See [the routing & API guide](provider-routing-api.md) for endpoint and dispatch details.
 
 AstrBot's own translations for the plugin (list metadata, page title and description, settings labels) live in `.astrbot-plugin/i18n/` for `zh-CN`, `en-US`, `ru-RU` and `ja-JP`. `tests/view_test.mjs` keeps them in step with `metadata.yaml`, `_conf_schema.json` and the page dictionary, so update all of them together.
 
@@ -41,7 +41,7 @@ Run the integration suite with a local AstrBot checkout's virtualenv:
 /path/to/AstrBot/.venv/bin/python tests/run_integration_tests.py
 ```
 
-The integration runner creates its own working directory, so it never reads or writes an installed AstrBot's `data/` directory. It drives the provider, the login flows, routing and the quota command against a real `AstrBotConfig` with a mocked Qoder server, and also runs the account-layer regressions in `tests/qoder_client_test.py`. No test uses a real account or a real credential.
+The integration runner creates its own working directory, so it never reads or writes an installed AstrBot's `data/` directory. It drives the provider, the login flows, routing and the quota command against a real `AstrBotConfig` with a mocked Qoder server, and also runs the account-layer regressions in `tests/qoder_client_test.py`. It also loads `metadata.yaml` through AstrBot's own plugin loader, so an AstrBot release that cannot load the plugin fails the suite. No test uses a real account or a real credential.
 
 ## AstrBot compatibility guard
 

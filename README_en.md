@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/releases/tag/v0.1.1"><img src="https://img.shields.io/badge/version-0.1.1-2ADB5C?style=flat-square" alt="Version 0.1.1"></a>
   <a href="https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/wcqqq1214/astrbot_plugin_qoder_oauth/test.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests" alt="Tests"></a>
-  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/AstrBot-%E2%89%A54.30.3-0EA5E9?style=flat-square" alt="AstrBot ≥ 4.30.3"></a>
+  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/AstrBot-%E2%89%A54.30.5-0EA5E9?style=flat-square" alt="AstrBot ≥ 4.30.5"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-%E2%89%A53.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python ≥ 3.12"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-64748B?style=flat-square" alt="License: AGPL-3.0"></a>
 </p>
@@ -37,7 +37,7 @@
 
 ---
 
-Chat in AstrBot using the quota included in a Qoder (qoder.com) subscription, without paying for API credits. Requires **AstrBot 4.30.3+** and Python 3.12+. Only personal accounts on the international site are supported (Qoder CN, Qoder Teams, and QwenWork are not); image input works, while audio, PDFs, and other file inputs are not supported.
+Chat in AstrBot using the quota included in a Qoder (qoder.com) subscription, without paying for API credits. Requires **AstrBot 4.30.5+** and Python 3.12+. Only personal accounts on the international site are supported (Qoder CN, Qoder Teams, and QwenWork are not); image input works, while audio, PDFs, and other file inputs are not supported.
 
 > [!WARNING]
 > This plugin uses Qoder's private client endpoints rather than an official public API. Doing so may violate Qoder's Terms of Service and lead to account restrictions or bans. Use an account you can afford to lose; see the [risk notice](#risk-notice).

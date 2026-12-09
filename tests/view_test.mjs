@@ -112,6 +112,15 @@ assert.match(
 const css = read("pages/providers/style.css");
 assert.match(css, /\.brand-mark \{[^}]*fill: currentColor;/);
 
+// The sidebar icon AstrBot serves for the view, declared in metadata.yaml.
+// AstrBot serves it sandboxed with no network access, so the SVG may name no
+// URL but its own namespace.
+const viewIcon = read("metadata.yaml").match(/^\s+icon:\s*(\S+)\s*$/m)?.[1];
+assert.ok(viewIcon, "metadata.yaml declares the view icon");
+const icon = read(viewIcon);
+assert.match(icon, /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 24 24"/);
+assert.doesNotMatch(icon.replaceAll("http://www.w3.org/2000/svg", ""), /https?:/);
+
 // None of the template's Codex/OpenAI-only UI.
 for (const [label, text] of [
   ["index.html", html],

@@ -37,6 +37,7 @@ from astrbot.core.agent.message import (
 from astrbot.core.config.astrbot_config import AstrBotConfig
 from astrbot.core.message.components import Plain
 from astrbot.core.provider.entities import ToolCallsResult
+from astrbot.core.star.star_manager import PluginManager
 from astrbot_plugin_qoder_oauth.src import (
     login,
     messages,
@@ -337,6 +338,17 @@ class _Context:
     def __init__(self, conf: Any) -> None:
         self.astrbot_config_mgr = _ConfigManager(conf)
         self.provider_manager = None
+
+
+class MetadataTest(unittest.TestCase):
+    """AstrBot's own loader must accept the plugin's metadata."""
+
+    def test_the_loader_accepts_the_declared_view(self) -> None:
+        metadata = PluginManager._load_plugin_metadata(plugin_path=str(ROOT))
+        self.assertEqual(
+            [(view.name, view.icon) for view in metadata.views],
+            [("providers", "pages/providers/icon.svg")],
+        )
 
 
 class PluginTestCase(unittest.IsolatedAsyncioTestCase):

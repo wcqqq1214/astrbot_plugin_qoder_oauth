@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased]
+
+### 新增
+
+- Plugin View 页面在管理面板侧边栏使用自己的图标（`pages/providers/icon.svg`），在 `metadata.yaml` 的 `views[].icon` 中声明。
+
+### 变更
+
+- 最低 AstrBot 版本提高到 4.30.5：侧边栏图标依赖 AstrBot 的 plugin view icon 支持（4.30.4 之后合入）。
+
+### Added
+
+- The Plugin View page has its own icon in the dashboard sidebar (`pages/providers/icon.svg`), declared as `views[].icon` in `metadata.yaml`.
+
+### Changed
+
+- The minimum AstrBot version is now 4.30.5: the sidebar icon needs AstrBot's plugin view icon support (merged after 4.30.4).
+
 ## [v0.1.1] - 2026-12-06
 
 ### 修复
