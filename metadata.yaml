@@ -6,6 +6,9 @@ version: 0.1.1
 author: wcqqq1214
 repo: https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth
 category: provider_adapter
+links:
+  homepage: https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth
+  issues: https://github.com/wcqqq1214/astrbot_plugin_qoder_oauth/issues
 tags:
   - LLM
   - provider
