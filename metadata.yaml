@@ -13,5 +13,6 @@ tags:
   - oauth
 views:
   - name: providers
-    icon: pages/providers/icon.svg
+    target: plugin_page
+    icon: views/providers/icon.svg
 astrbot_version: ">=4.30.5"

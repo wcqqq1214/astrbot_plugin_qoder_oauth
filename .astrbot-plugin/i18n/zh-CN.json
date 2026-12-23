@@ -4,7 +4,7 @@
     "short_desc": "在 AstrBot 中使用 Qoder 订阅对话，无需 API Key。",
     "desc": "支持 PAT 与浏览器授权登录，提供多账号管理、自动回退、额度查询与动态模型列表。"
   },
-  "pages": {
+  "views": {
     "providers": {
       "title": "Qoder 账号",
       "description": "管理 Qoder 账号、路由设置与订阅额度。"

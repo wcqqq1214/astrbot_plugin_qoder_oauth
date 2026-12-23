@@ -19,6 +19,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -344,11 +345,25 @@ class MetadataTest(unittest.TestCase):
     """AstrBot's own loader must accept the plugin's metadata."""
 
     def test_the_loader_accepts_the_declared_view(self) -> None:
+        from astrbot.dashboard.services.plugin_page_service import PluginPageService
+
         metadata = PluginManager._load_plugin_metadata(plugin_path=str(ROOT))
         self.assertEqual(
-            [(view.name, view.icon) for view in metadata.views],
-            [("providers", "pages/providers/icon.svg")],
+            [(view.name, view.target, view.icon) for view in metadata.views],
+            [("providers", "plugin_page", "views/providers/icon.svg")],
         )
+        metadata.root_dir_name = ROOT.name
+        metadata.reserved = False
+        metadata.activated = True
+        service = object.__new__(PluginPageService)
+        service.plugin_manager = SimpleNamespace(plugin_store_path=ROOT.parent)
+        service._jwt_secret = lambda: "test-secret"
+        serialized = asyncio.run(service.serialize_plugin_pages(metadata))
+        self.assertEqual(
+            [(page["name"], page["target"]) for page in serialized],
+            [("providers", "plugin_page")],
+        )
+        self.assertTrue(serialized[0].get("icon_url"))
 
 
 class PluginTestCase(unittest.IsolatedAsyncioTestCase):

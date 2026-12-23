@@ -8,8 +8,8 @@ from typing import Any
 
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.star import Context
+from astrbot.api.util import get_astrbot_plugin_data_path
 from astrbot.core.config.default import CONFIG_METADATA_2
-from astrbot.core.utils.astrbot_path import get_astrbot_plugin_data_path
 
 from . import messages, qoder_client, source_editor
 from .credential_seal import FernetCredentialSealer

@@ -4,7 +4,7 @@
     "short_desc": "Chat in AstrBot with your Qoder subscription, no API key needed.",
     "desc": "Supports PAT and browser authorization, multi-account management with fallback, quota tracking, and dynamic model lists."
   },
-  "pages": {
+  "views": {
     "providers": {
       "title": "Qoder accounts",
       "description": "Manage Qoder accounts, routing settings, and subscription quotas."

@@ -51,7 +51,7 @@ Licence: MIT.
 `packages/static-png/light/qoder-color.png`, on a light tile so that it reads
 on light and dark backgrounds. The Plugin View page inlines the monochrome
 variant, `packages/static-svg/icons/qoder.svg`, so the mark takes the page's
-text colour in the light and dark theme. `pages/providers/icon.svg` is the
+text colour in the light and dark theme. `views/providers/icon.svg` is the
 same monochrome variant, coloured as in
 `packages/static-svg/icons/qoder-color.svg` and set on the same light tile, for
 the dashboard sidebar, which shows it as an image.

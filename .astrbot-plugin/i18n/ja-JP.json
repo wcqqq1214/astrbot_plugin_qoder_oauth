@@ -4,7 +4,7 @@
     "short_desc": "API キー不要で Qoder サブスクリプションから AstrBot でチャットできます。",
     "desc": "PAT・ブラウザ認証ログイン、複数アカウント管理、自動切替、利用枠確認、モデル一覧の動的取得に対応。"
   },
-  "pages": {
+  "views": {
     "providers": {
       "title": "Qoder アカウント",
       "description": "Qoder アカウント、ルーティング設定、サブスクリプション利用枠を管理します。"

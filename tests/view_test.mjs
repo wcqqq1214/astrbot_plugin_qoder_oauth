@@ -87,12 +87,12 @@ function expectedStamp(date) {
 
 // ---------- Static contract ----------
 
-const html = read("pages/providers/index.html");
-const appSource = read("pages/providers/app.js");
-const stringsSource = read("pages/providers/strings.js");
+const html = read("views/providers/index.html");
+const appSource = read("views/providers/app.js");
+const stringsSource = read("views/providers/strings.js");
 
 // Only relative asset paths: the page is served from
-// /api/plugin/astrbot_plugin_qoder_oauth/pages/providers/index.html.
+// /api/plugin/astrbot_plugin_qoder_oauth/views/providers/index.html.
 const assetRefs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
 for (const ref of assetRefs) {
   assert.ok(
@@ -109,7 +109,7 @@ assert.match(
   html,
   /<svg class="brand-mark" viewBox="0 0 24 24" fill-rule="evenodd" aria-hidden="true"><path d="M23\.376 14\.458[^"]*" opacity="\.5"\/><path d="M11\.617\.576[^"]*"\/><\/svg>/,
 );
-const css = read("pages/providers/style.css");
+const css = read("views/providers/style.css");
 assert.match(css, /\.brand-mark \{[^}]*fill: currentColor;/);
 
 // The sidebar icon AstrBot serves for the view, declared in metadata.yaml.
@@ -1267,8 +1267,8 @@ const metadata = Object.fromEntries(
 const pageLocales = { "zh-CN": "zh", "en-US": "en", "ru-RU": "ru", "ja-JP": "ja" };
 for (const [locale, key] of Object.entries(pageLocales)) {
   const native = JSON.parse(read(`.astrbot-plugin/i18n/${locale}.json`));
-  assert.equal(native.pages.providers.title, page.strings[key].title, `${locale} page title`);
-  assert.ok(native.pages.providers.description, `${locale} page description`);
+  assert.equal(native.views.providers.title, page.strings[key].title, `${locale} page title`);
+  assert.ok(native.views.providers.description, `${locale} page description`);
   for (const field of ["display_name", "short_desc", "desc"]) {
     assert.ok(native.metadata[field], `${locale} metadata.${field}`);
   }
