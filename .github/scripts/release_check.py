@@ -33,11 +33,6 @@ def versions() -> dict[str, str]:
             r"^version:\s*v?([0-9][^\s#]*)", _read("metadata.yaml"), "metadata.yaml"
         ),
         "pyproject.toml": tomllib.loads(_read("pyproject.toml"))["project"]["version"],
-        "main.py": _one(
-            r'^\s+"(\d+\.\d+\.\d+[^"]*)",\s*\n\)\s*\nclass ',
-            _read("main.py"),
-            "main.py",
-        ),
     }
     lock = tomllib.loads(_read("uv.lock"))
     found["uv.lock"] = next(
